@@ -1,4 +1,4 @@
--- CBIO+ Home Visit Register: server setup for Supabase (PostgreSQL).
+-- CBIO+ MCH Register (formerly the CBIO+ Home Visit Register): server setup for Supabase (PostgreSQL).
 -- Paste the whole file into the Supabase SQL Editor and run it once.
 -- It is safe to run again: it only creates what is missing and replaces the functions.
 --
@@ -65,7 +65,9 @@ alter table public.cbio_workers add column if not exists prog text;   -- program
 alter table public.cbio_records add column if not exists prog text;   -- programme of the household's worker
 create index if not exists cbio_records_prog on public.cbio_records(prog);
 alter table public.cbio_workers drop constraint if exists cbio_workers_role_check;
-alter table public.cbio_workers add constraint cbio_workers_role_check check (role in ('admin','chw','chv','sup'));   -- sup = supervisor, who fills out QIVCs
+alter table public.cbio_workers add constraint cbio_workers_role_check check (role in ('admin','chw','chv','sup','fac','enum'));
+-- sup = supervisor, who fills out QIVCs and may close referrals; fac = health facility staff, who record what happened to a referral (build 0.10);
+-- enum = census enumerator pair, who record households before they are given to a Care Group Volunteer (build 0.11)
 
 alter table public.cbio_programmes enable row level security;
 revoke all on public.cbio_programmes from anon, authenticated;
@@ -141,7 +143,7 @@ begin
   return coalesce((select jsonb_agg(public.cbio_worker_json(w, me.role = 'admin') order by w.cg, w.role desc, w.name)
     from public.cbio_workers w
    where w.active and w.role <> 'admin'
-     and ((me.role in ('admin','sup') and (me.prog is null or w.prog is not distinct from me.prog)) or w.id = me.id or w.chw_id = me.id or w.id = me.chw_id)), '[]'::jsonb);
+     and ((me.role in ('admin','sup','fac') and (me.prog is null or w.prog is not distinct from me.prog)) or w.id = me.id or w.chw_id = me.id or w.id = me.chw_id)), '[]'::jsonb);
 end $$;
 
 -- Administrator: add or change a worker. p_pin sets a new PIN; leave it empty to keep the old one.
@@ -166,13 +168,15 @@ begin
     if coalesce(p_pin, '') <> '' then delete from public.cbio_sessions where worker_id = v_id; end if;
     return jsonb_build_object('ok', true, 'worker', public.cbio_worker_json(w, true));
   end if;
-  if v_role not in ('chw', 'chv', 'admin', 'sup') or coalesce(trim(p_worker->>'name'), '') = '' or coalesce(length(p_pin), 0) < 6
+  if v_role not in ('chw', 'chv', 'admin', 'sup', 'fac', 'enum') or coalesce(trim(p_worker->>'name'), '') = '' or coalesce(length(p_pin), 0) < 6
      or coalesce(length(trim(p_worker->>'code')), 0) < 3 then return jsonb_build_object('ok', false, 'error', 'bad_input'); end if;
   if v_prog is not null and not exists (select 1 from public.cbio_programmes where id = v_prog) then return jsonb_build_object('ok', false, 'error', 'no_such_programme'); end if;
   if v_role = 'admin' then   -- a programme administrator, created by the country administrator
     if me.prog is not null or v_prog is null then return jsonb_build_object('ok', false, 'error', 'country_admin_only'); end if;
     v_chw := null; v_cg := null;
-  elsif v_role = 'sup' then   -- a supervisor: observes workers, fills out QIVCs and reads the programme's reports; cannot write household records
+  elsif v_role in ('sup', 'fac', 'enum') then
+    -- a supervisor observes workers, fills out QIVCs, reads the programme's reports and may update referrals;
+    -- facility staff read the programme's records and may update referrals; an enumerator pair records census households of its own
     v_chw := null; v_cg := null;
   elsif v_role = 'chv' then
     select cg, prog into v_cg, v_prog from public.cbio_workers where id = v_chw and role = 'chw' and (me.prog is null or prog is not distinct from me.prog);
@@ -202,7 +206,13 @@ begin
       if not (me.role in ('admin', 'sup') or (me.role = 'chw' and exists (select 1 from public.cbio_workers w where w.id = v_cgv and w.chw_id = me.id))) then k := k + 1; continue; end if;
       select coalesce(w.chw_id, w.id) into v_chw from public.cbio_workers w where w.id = v_cgv;
       if v_chw is null then k := k + 1; continue; end if;
-    elsif me.role = 'sup' then k := k + 1; continue;   -- a supervisor writes nothing else
+    elsif me.role in ('sup', 'fac') then   -- a supervisor or facility staff: referrals only (follow-up, arrival, counter-referral, closing)
+      if r->>'ty' is distinct from 'r' then k := k + 1; continue; end if;
+      select coalesce(w.chw_id, w.id) into v_chw from public.cbio_workers w where w.id = v_cgv;
+      if v_chw is null then k := k + 1; continue; end if;
+    elsif me.role = 'enum' then   -- an enumerator pair: census households of its own, until the administrator gives them to a volunteer
+      if v_cgv is distinct from me.id or r->>'ty' not in ('hh','w','c','d','cen') then k := k + 1; continue; end if;
+      v_chw := null;
     elsif me.role = 'chv' then
       if v_cgv is distinct from me.id then k := k + 1; continue; end if;
       v_chw := me.chw_id;
@@ -213,7 +223,7 @@ begin
       select coalesce(w.chw_id, w.id) into v_chw from public.cbio_workers w where w.id = v_cgv;
     end if;
     select w.prog into v_prog from public.cbio_workers w where w.id = v_cgv;
-    if me.role in ('admin', 'sup') and me.prog is not null and v_prog is distinct from me.prog then k := k + 1; continue; end if;
+    if me.role in ('admin', 'sup', 'fac') and me.prog is not null and v_prog is distinct from me.prog then k := k + 1; continue; end if;
     if coalesce(r->>'id', '') = '' or r->>'ty' not in ('hh','w','c','v','r','d','cen','q') then k := k + 1; continue; end if;
     insert into public.cbio_records as t (id, ty, cgv, chw, prog, body, u, updated_by)
     values (r->>'id', r->>'ty', v_cgv, v_chw, v_prog, r->'body', coalesce((r->>'u')::bigint, 0), me.id)
@@ -221,7 +231,7 @@ begin
       set ty = excluded.ty, cgv = excluded.cgv, chw = excluded.chw, prog = excluded.prog, body = excluded.body, u = excluded.u,
           seq = nextval('public.cbio_seq'), updated_by = excluded.updated_by, updated_at = now()
       where t.u < excluded.u and (t.ty = 'q') = (excluded.ty = 'q')
-        and ((me.role = 'admin' and (me.prog is null or t.prog is not distinct from me.prog)) or (me.role = 'sup' and t.ty = 'q') or t.chw = me.id or (t.cgv = me.id and t.ty <> 'q'));
+        and ((me.role = 'admin' and (me.prog is null or t.prog is not distinct from me.prog)) or (me.role = 'sup' and t.ty = 'q') or (me.role in ('sup', 'fac') and t.ty = 'r' and (me.prog is null or t.prog is not distinct from me.prog)) or t.chw = me.id or (t.cgv = me.id and t.ty <> 'q'));
     get diagnostics c = row_count;
     if c > 0 then n := n + 1; else k := k + 1; end if;
   end loop;
@@ -240,7 +250,8 @@ begin
     from (select * from public.cbio_records t
            where t.seq > p_since
              and ((me.role = 'admin' and (me.prog is null or t.prog is not distinct from me.prog)) or (me.role = 'chw' and t.chw = me.id) or (me.role = 'chv' and t.cgv = me.id)
-                  or (me.role = 'sup' and (me.prog is null or t.prog is not distinct from me.prog)))   -- a supervisor reads the programme's records for the Reports, and writes only QIVCs
+                  or (me.role = 'enum' and t.cgv = me.id)
+                  or (me.role in ('sup', 'fac') and (me.prog is null or t.prog is not distinct from me.prog)))   -- a supervisor and facility staff read the programme's records; they write only QIVCs (supervisor) and referrals
            order by t.seq limit 1000) q;
   return out_;
 end $$;
@@ -301,7 +312,7 @@ declare k text; v jsonb; o jsonb := '{}'::jsonb; a jsonb := '[]'::jsonb;
 begin
   if jsonb_typeof(j) = 'object' then
     for k, v in select * from jsonb_each(j) loop
-      if k in ('name','head','village','mother','who','rel','narr','notes','dnote','belief','dx','tx','code','dirty','ex','pg','demo','byName','mtxt') then continue; end if;
+      if k in ('name','head','village','mother','who','rel','narr','notes','dnote','belief','dx','tx','code','dirty','ex','pg','demo','byName','mtxt','gps','lm','ph','fac','note','cbTime','pend') then continue; end if;   -- gps, lm (landmark) and ph (phone) locate a household (build 0.11)
       if k in ('id','hhId','mId','subj','chvId','chwId','by','wid') and jsonb_typeof(v) = 'string' then
         o := o || jsonb_build_object(k, substr(md5(salt || (v #>> '{}')), 1, 16));
       elsif jsonb_typeof(v) = 'string' and (v #>> '{}') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then
@@ -348,6 +359,84 @@ end $$;
 
 -- Keep-alive: a small read that a scheduled job (.github/workflows/keepalive.yml) calls every few days,
 -- so that a Free Plan project is not paused for inactivity. Returns no data. Added in version 0.8.1.
+-- The census map chosen by the administrator in place of the built-in one (build 0.11).
+-- The trimmed map is kept as text in pieces; the settings row 'map' (or 'map:<programme>') says which version is in use, and who chose it and when.
+create table if not exists public.cbio_map (
+  v     text not null,
+  part  int  not null,
+  body  text not null,
+  primary key (v, part)
+);
+create table if not exists public.cbio_map_log (
+  id      bigserial primary key,
+  at      timestamptz not null default now(),
+  by_id   text,
+  by_name text,
+  action  text not null,          -- 'set' or 'default'
+  meta    jsonb
+);
+alter table public.cbio_map     enable row level security;
+alter table public.cbio_map_log enable row level security;
+revoke all on public.cbio_map, public.cbio_map_log from anon, authenticated;
+
+-- Save one piece of a new map. Administrator only. When the last piece arrives, the new map comes into use.
+create or replace function public.cbio_map_put(p_token text, p_v text, p_part int, p_total int, p_body text, p_meta jsonb)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare me public.cbio_workers; v_meta jsonb;
+begin
+  me := public.cbio_me(p_token);
+  if me.role <> 'admin' then return jsonb_build_object('ok', false, 'error', 'admin_only'); end if;
+  if coalesce(p_v, '') = '' or p_v = 'default' or p_part < 0 or p_total < 1 or p_total > 200 or p_part >= p_total or coalesce(length(p_body), 0) = 0 or length(p_body) > 1000000
+    then return jsonb_build_object('ok', false, 'error', 'bad_input'); end if;
+  insert into public.cbio_map(v, part, body) values (p_v, p_part, p_body)
+    on conflict (v, part) do update set body = excluded.body;
+  if p_part = p_total - 1 then
+    if (select count(*) from public.cbio_map where v = p_v) <> p_total then return jsonb_build_object('ok', false, 'error', 'pieces_missing'); end if;
+    v_meta := coalesce(p_meta, '{}'::jsonb) || jsonb_build_object('v', p_v, 'parts', p_total, 'by', me.name, 'byId', me.id, 'at', now());
+    insert into public.cbio_settings(key, body) values (case when me.prog is null then 'map' else 'map:' || me.prog end, v_meta)
+      on conflict (key) do update set body = excluded.body, updated_at = now();
+    delete from public.cbio_map where v not in (select body->>'v' from public.cbio_settings where key = 'map' or key like 'map:%');
+    insert into public.cbio_map_log(by_id, by_name, action, meta) values (me.id, me.name, 'set', v_meta);
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Go back to the built-in map. Administrator only.
+create or replace function public.cbio_map_reset(p_token text)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare me public.cbio_workers; v_meta jsonb;
+begin
+  me := public.cbio_me(p_token);
+  if me.role <> 'admin' then return jsonb_build_object('ok', false, 'error', 'admin_only'); end if;
+  v_meta := jsonb_build_object('v', 'default', 'by', me.name, 'byId', me.id, 'at', now());
+  insert into public.cbio_settings(key, body) values (case when me.prog is null then 'map' else 'map:' || me.prog end, v_meta)
+    on conflict (key) do update set body = excluded.body, updated_at = now();
+  delete from public.cbio_map where v not in (select body->>'v' from public.cbio_settings where key = 'map' or key like 'map:%');
+  insert into public.cbio_map_log(by_id, by_name, action, meta) values (me.id, me.name, 'default', v_meta);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Which map is in use: any signed-in worker.
+create or replace function public.cbio_map_info(p_token text)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare me public.cbio_workers;
+begin
+  me := public.cbio_me(p_token);
+  return coalesce((select body from public.cbio_settings where key = 'map:' || me.prog), (select body from public.cbio_settings where key = 'map'), jsonb_build_object('v', 'default'));
+end $$;
+
+-- One piece of the map in use: any signed-in worker.
+create or replace function public.cbio_map_get(p_token text, p_v text, p_part int)
+returns text language plpgsql security definer set search_path = public, extensions as $$
+declare me public.cbio_workers;
+begin
+  me := public.cbio_me(p_token);
+  return (select body from public.cbio_map where v = p_v and part = p_part);
+end $$;
+
+revoke execute on function public.cbio_map_put(text, text, int, int, text, jsonb), public.cbio_map_reset(text), public.cbio_map_info(text), public.cbio_map_get(text, text, int) from public;
+grant execute on function public.cbio_map_put(text, text, int, int, text, jsonb), public.cbio_map_reset(text), public.cbio_map_info(text), public.cbio_map_get(text, text, int) to anon, authenticated;
+
 create or replace function public.cbio_ping()
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 begin
