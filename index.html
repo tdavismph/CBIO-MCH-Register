@@ -722,7 +722,7 @@ function vReg(){
 }
 function vPerson(){
   const {kind,id}=UI.f,p=subj(kind,id);if(!p)return "";const hh=by("hh",p.hhId),T=tasks(kind,p),vs=visitsOf(id),ro=S.sess.role;
-  let h='<button class="link" data-go="reg">← '+esc(t("Register"))+'</button><div class="card"><h1>'+nameOf(kind,p)+'</h1><p class="muted">'+esc(hh.village+" · "+hh.head)+"</p>";
+  let h='<button class="link" data-go="reg">← '+esc(t("Register"))+"</button>"+(UI.f.dz&&UI.f.dz.length?'<div class="note bad"><b>Visit saved. Danger sign: no counselling today.</b> '+esc(UI.f.dz.map(t).join("; "))+". A referral is on record. Help the family to leave for the health facility now. The counselling pages wait for the next visit.</div>":"")+'<div class="card"><h1>'+nameOf(kind,p)+'</h1><p class="muted">'+esc(hh.village+" · "+hh.head)+"</p>";
   if(kind==="w"&&p.preg)h+="<p>"+esc(t("Expected date of delivery"))+": <b>"+p.edd+"</b></p>";
   if(kind==="c")h+="<p>"+esc(t("Date of birth"))+": <b>"+p.dob+"</b>"+(p.bw?" · "+p.bw+" g":"")+"</p>";
   h+='<div class="row">'+T.map(x=>'<span class="chip '+x.cls+'">'+esc(x.txt)+"</span>").join("")+"</div>";
@@ -776,8 +776,10 @@ function saveVisit(){
   if(S.sess.role==="chw"){S.v.filter(x=>x.subj===p.id&&x.support&&!x.supportDone&&x.id!==v.id).forEach(x=>{x.supportDone=1;put("v",x);});
     S.r.filter(r=>r.subj===p.id&&r.st==="done"&&r.fu&&!r.fuDone).forEach(r=>{r.fuDone=1;put("r",r);});}
   if(dz.length&&!S.r.some(r=>r.subj===p.id&&r.st==="open"))put("r",{id:uid("r"),subj:p.id,kind:F.kind,hhId:p.hhId,date:TODAY,reason:dz.join("; "),by:S.sess.id,st:"open"});
+  // A danger sign means the family leaves for the health facility now: no counselling pages are offered at this visit.
+  if(dz.length)return go("person",{kind:F.kind,id:F.id,dz});
   const cps=["chw","chv"].includes(S.sess.role)?cpFor(F.slot,a,p,F.kind):[];   // counselling pages that fit what this visit found
-  if(cps.length)return go("counsel",{kind:F.kind,id:F.id,vid:v.id,pages:cps,i:0,a:{},dz:dz.length?1:0});
+  if(cps.length)return go("counsel",{kind:F.kind,id:F.id,vid:v.id,pages:cps,i:0,a:{},dz:0});
   go("person",{kind:F.kind,id:F.id});
 }
 /* ----- simple forms ----- */
@@ -1357,7 +1359,7 @@ function vSet(){
     '<h3>Data elements</h3><div class="tblwrap"><table><tr><th>Indicator</th><th>DHIS2 data element</th></tr>'+DHIS2_IND.map(i=>"<tr><td>"+esc(i[3])+"</td><td>"+inp("de|"+i[0],c.de[i[0]],i[1])+"</td></tr>").join("")+"</table></div>"+
     (adm2?'<p class="small muted">Saved as you type, with the programme\'s other settings.</p>':'<p class="small muted">Only the administrator can change these.</p>')+"</div>";}
   if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included)</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
-  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.14. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
+  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.15. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
   return h;}
 
 /* >>> src/geo (do not edit here; edit src/geo_core.js, src/geo_mch.js and src/pages.js, then run build.py) >>> */
@@ -2064,7 +2066,7 @@ function vPages(){const F=UI.f||{};
     '<p class="small muted">'+esc(CPCREDIT)+"</p>";}
 /* after a visit: the pages that fit, one at a time, and a record of what was counselled */
 function vCounsel(){const F=UI.f,p=subj(F.kind,F.id),ps=F.pages.map(cpGet).filter(Boolean),i=Math.min(F.i||0,ps.length),a=F.a=F.a||{};
-  let h="<h1>Counselling</h1><p class='muted'>"+nameOf(F.kind,p)+"</p>"+(F.dz?'<div class="note bad"><b>A danger sign was found and a referral has been made.</b> Help the family to leave for the health facility first. Counsel only if there is time while they prepare.</div>':"");
+  let h="<h1>Counselling</h1><p class='muted'>"+nameOf(F.kind,p)+"</p>";
   if(i>=ps.length){return h+'<div class="card"><h2>Counselling recorded</h2>'+ps.map(c=>"<p>"+esc(c.title)+": "+(a[c.id]===1?"counselled, and the family agreed to try":a[c.id]===2?"counselled, no agreement yet":"not counselled today")+"</p>").join("")+'<div class="row"><button class="pri" data-act="cpdone">'+esc(t("Save"))+"</button></div></div>";}
   const c=ps[i];
   return h+'<p class="small muted">The visit is saved. From what you recorded, '+ps.length+" page"+(ps.length===1?" fits":"s fit")+" this visit. Page "+(i+1)+" of "+ps.length+'.</p><div class="note warn">'+CPDRAFT+"</div>"+cpBody(c)+

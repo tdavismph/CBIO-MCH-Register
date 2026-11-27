@@ -108,7 +108,7 @@ function vPages(){const F=UI.f||{};
     '<p class="small muted">'+esc(CPCREDIT)+"</p>";}
 /* after a visit: the pages that fit, one at a time, and a record of what was counselled */
 function vCounsel(){const F=UI.f,p=subj(F.kind,F.id),ps=F.pages.map(cpGet).filter(Boolean),i=Math.min(F.i||0,ps.length),a=F.a=F.a||{};
-  let h="<h1>Counselling</h1><p class='muted'>"+nameOf(F.kind,p)+"</p>"+(F.dz?'<div class="note bad"><b>A danger sign was found and a referral has been made.</b> Help the family to leave for the health facility first. Counsel only if there is time while they prepare.</div>':"");
+  let h="<h1>Counselling</h1><p class='muted'>"+nameOf(F.kind,p)+"</p>";
   if(i>=ps.length){return h+'<div class="card"><h2>Counselling recorded</h2>'+ps.map(c=>"<p>"+esc(c.title)+": "+(a[c.id]===1?"counselled, and the family agreed to try":a[c.id]===2?"counselled, no agreement yet":"not counselled today")+"</p>").join("")+'<div class="row"><button class="pri" data-act="cpdone">'+esc(t("Save"))+"</button></div></div>";}
   const c=ps[i];
   return h+'<p class="small muted">The visit is saved. From what you recorded, '+ps.length+" page"+(ps.length===1?" fits":"s fit")+" this visit. Page "+(i+1)+" of "+ps.length+'.</p><div class="note warn">'+CPDRAFT+"</div>"+cpBody(c)+
