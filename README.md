@@ -2,7 +2,7 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.12.4.** This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
+**Status: pilot build 0.13.** This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
 
 ## What it does
 
@@ -15,11 +15,18 @@ A maternal and child health home visit register for Community Health Workers (CH
 - Administrator Reports page: programme summary (lives saved and DALYs averted to date), coverage for a chosen period beside the previous period and the baseline, mortality, worker activity, and action lists; each table downloads as a CSV file and the page prints or saves as a PDF
 - English and Swahili; works offline once opened
 
+## Changes in build 0.13
+
+- **Built-in map.** `map/default.js` now covers Mosocho and Raganga in Bogusero Ward (12.2 km²): roads, paths, one landmark and 39 buildings from OpenStreetMap, plus 8,418 building outlines from Google Open Buildings v3 (confidence 0.70 or higher, CC BY 4.0 and ODbL), because OpenStreetMap has few buildings traced there. The map credits both sources.
+- **Example data.** Each example household sits on a real building of that map.
+- **Map fetch.** The map-area page tries four OpenStreetMap servers and, when all fail, says what each one answered.
+- **SQL scripts** refuse to run in the CMD Register's database.
+
 ## Changes in builds 0.11 and 0.12 (run `server/setup.sql` again)
 
 - **Census pairs (Enumerators).** A new sign-in (role `enum`) with its own green screens. At each house the pair records the location, describes how to find the house, and records what they found at the door (eight outcomes, including nobody home, refusal and a vacant building). Where an adult agrees, the usual census form follows. Houses to visit again are on a Call-backs page. Census households stay with the pair until the Neighbor Groups are fixed.
 - **Location for every census.** CHWs and volunteers adding a household also record its location and a description.
-- **Census map.** Every role has a map of the households in its scope, drawn on buildings, roads and landmarks from OpenStreetMap. The built-in area is Bogusero Ward, Kisii County; **the file `map/default.js` is a placeholder with no buildings or roads until a real map file is made** (Census map, Choose a new map area, Download this map file). The Administrator can choose another area or upload a GeoJSON file; `docs/map-area-guide.pdf` gives the steps (its screenshots are from the CMD Register).
+- **Census map.** Every role has a map of the households in its scope, drawn on buildings, roads and landmarks from OpenStreetMap. The built-in area is Bogusero Ward, Kisii County; The Administrator can choose another area or upload a GeoJSON file; `docs/map-area-guide.pdf` gives the steps (its screenshots are from the CMD Register).
 - **Neighbor Groups and Care Group areas.** The Administrator has the app propose Neighbor Groups from the census locations, balanced by households with a pregnant woman or a child under 24 months (10 for each volunteer), moves single households, and fixes the groups. Then the Neighbor Groups are divided into Care Group areas (12 for each CHW), by suggestion or by hand, and fixed. Then each group's volunteer is recorded from the women of the group, with a new or an existing sign-in. A fixed step is changed only after the PIN is entered again, and each change is listed. Both numbers are in Settings. The plan is kept with the programme's settings.
 - **Households added later.** A household a volunteer adds inside her own group waits for her CHW to confirm it. One outside her group, or outside every group, goes to the Administrator to place.
 - **Example data.** 10 households for each volunteer (960 in Kenya, plus 14 demonstration census households), each with a location in the placeholder area, and the Neighbor Groups, areas and volunteers already fixed. The Ghana example has no locations. Changes to the example groups are not kept when the page is reloaded.

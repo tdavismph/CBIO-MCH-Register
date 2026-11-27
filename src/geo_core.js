@@ -10,7 +10,7 @@ function poiType(t){if(!t)return -1;const a=t.amenity;
   if(a==="clinic"||a==="hospital"||a==="doctors"||t.healthcare==="clinic"||t.healthcare==="hospital"||t.healthcare==="centre")return 4;
   if(a==="bank")return 5;if(a==="marketplace")return 6;if(a==="toilets")return 7;return -1;}
 const MAPMAX=25;          // largest map area, km2
-const MAPOSM="© OpenStreetMap contributors";
+const MAPOSM="© OpenStreetMap contributors",mapCredit=()=>MAPOSM+(MAPS.cur&&MAPS.cur.ob?" · Building outlines: Google Open Buildings":"");
 const bboxKm2=b=>Math.abs((b[2]-b[0])*111.32*(b[3]-b[1])*111.32*Math.cos((b[0]+b[2])/2*Math.PI/180));
 /* Trim raw OpenStreetMap data (an Overpass reply, or a GeoJSON file from overpass-turbo) to the compact form. */
 function mapTrim(raw,bbox){const B=[],R=[],P=[];
@@ -46,7 +46,7 @@ if(typeof module!=="undefined")module.exports={mapTrim,bboxKm2,RTYPES,PTYPES};
 /* the map now in use */
 const MAPS={cur:null,def:null,loading:false,v:"default"};
 function mapLoad(cb){if(MAPS.cur)return cb&&cb();if(MAPS.def){MAPS.cur=MAPS.def;return cb&&cb();}
-  if(MAPS.loading)return;MAPS.loading=true;const s=document.createElement("script");s.src="map/default.js?v=3";   // the number changes when the built-in map file changes, so that a stored older copy is not used
+  if(MAPS.loading)return;MAPS.loading=true;const s=document.createElement("script");s.src="map/default.js?v=4";   // the number changes when the built-in map file changes, so that a stored older copy is not used
   s.onload=()=>{MAPS.loading=false;MAPS.def=window.CBIO_MAP_DEFAULT;MAPS.cur=MAPS.cur||MAPS.def;cb&&cb();};s.onerror=()=>{MAPS.loading=false;MAPS.err=true;cb&&cb();};document.head.appendChild(s);}
 const mapIsDefault=()=>!MAPS.cur||MAPS.cur===MAPS.def||!MAPS.cur.meta;
 
@@ -102,7 +102,7 @@ function mapDraw(cv,M,items,sel){mapPrep(M);const st=MV[cv.id],dpr=window.device
     c.beginPath();c.rect(x-s/2,y-s/2,s,s);if(it.fill){c.fillStyle=it.fill;c.fill();}else{c.fillStyle="rgba(255,255,255,.75)";c.fill();}
     c.lineWidth=it.id===sel?3.5:1.6;c.strokeStyle=it.id===sel?"#000":"#1d2a27";c.stroke();hit.push([x,y,it.id]);});
   cv._hit=hit;if(st.ov&&PLAN.o)ngDraw(c,X,Y,k,M,st.ov,W,H,true);
-  c.font="11px system-ui,sans-serif";const tw=c.measureText(MAPOSM).width;c.fillStyle="rgba(255,255,255,.85)";c.fillRect(W-tw-12,H-20,tw+12,20);c.fillStyle="#333";c.fillText(MAPOSM,W-tw-6,H-6);}
+  c.font="11px system-ui,sans-serif";const tw=c.measureText(mapCredit()).width;c.fillStyle="rgba(255,255,255,.85)";c.fillRect(W-tw-12,H-20,tw+12,20);c.fillStyle="#333";c.fillText(mapCredit(),W-tw-6,H-6);}
 function mapFit(id,M,items,W,H){mapPrep(M);let x0=0,x1=M._w,y0=0,y1=M._h;
   const P=(items||[]).map(it=>[(it.lon-M.bbox[1])*1e5,(it.lat-M.bbox[0])*1e5]);
   if(P.length){x0=Math.min(...P.map(p=>p[0]))-120;x1=Math.max(...P.map(p=>p[0]))+120;y0=Math.min(...P.map(p=>p[1]))-120;y1=Math.max(...P.map(p=>p[1]))+120;}
@@ -120,7 +120,7 @@ function mapMount(id,M,items,onPick,fitAll,fitTo){const cv=document.getElementBy
   cv.onpointerup=cv.onpointercancel=e=>{pts.delete(e.pointerId);if(moved<6&&onPick){let best=null,bd=22;for(const h of cv._hit||[]){const d=Math.hypot(h[0]-e.offsetX,h[1]-e.offsetY);if(d<bd){bd=d;best=h[2];}}st.sel=best;draw();onPick(best,[(st.cx+(e.offsetX-cv.clientWidth/2)/st.k)/M._kx,st.cy-(e.offsetY-cv.clientHeight/2)/st.k]);}};
   cv.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.25:.8,e.offsetX,e.offsetY);};
   cv._zoom=f=>zoom(f,cv.clientWidth/2,cv.clientHeight/2);cv._fit=all=>{mapFit(id,M,all?null:fitTo||items,cv.clientWidth,cv.clientHeight);const n=MV[id];st.cx=n.cx;st.cy=n.cy;st.k=n.k;MV[id]=st;draw();};}
-const mapBox=(id,h)=>'<div class="mapwrap"><canvas id="'+id+'" class="mapcv" style="height:'+(h||"62vh")+'"></canvas><div class="mapbtn"><button data-act="mapz" data-id="'+id+'" data-v="in" aria-label="Zoom in">+</button><button data-act="mapz" data-id="'+id+'" data-v="out" aria-label="Zoom out">−</button><button data-act="mapz" data-id="'+id+'" data-v="fit">Households</button><button data-act="mapz" data-id="'+id+'" data-v="all">Whole area</button></div></div><p class="small muted">Map data '+MAPOSM+". Drag to move the map. Pinch, or use + and −, to zoom. Street names and landmarks appear as you zoom in"+(MAPS.cur&&(MAPS.cur.p||[]).length?": M mosque, C church, S school, + clinic or hospital, B bank, Mk market, T public toilet.":".")+"</p>";
+const mapBox=(id,h)=>'<div class="mapwrap"><canvas id="'+id+'" class="mapcv" style="height:'+(h||"62vh")+'"></canvas><div class="mapbtn"><button data-act="mapz" data-id="'+id+'" data-v="in" aria-label="Zoom in">+</button><button data-act="mapz" data-id="'+id+'" data-v="out" aria-label="Zoom out">−</button><button data-act="mapz" data-id="'+id+'" data-v="fit">Households</button><button data-act="mapz" data-id="'+id+'" data-v="all">Whole area</button></div></div><p class="small muted">Map data '+mapCredit()+". Drag to move the map. Pinch, or use + and −, to zoom. Street names and landmarks appear as you zoom in"+(MAPS.cur&&(MAPS.cur.p||[]).length?": M mosque, C church, S school, + clinic or hospital, B bank, Mk market, T public toilet.":".")+"</p>";
 if(typeof document!=="undefined")document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.dataset.act!=="mapz")return;const cv=document.getElementById(b.dataset.id);if(!cv||!cv._zoom)return;const v=b.dataset.v;if(v==="in")cv._zoom(1.5);else if(v==="out")cv._zoom(1/1.5);else cv._fit(v==="all");});
 const OVERPASS=["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 const MAPPIECE=350000;    // characters in one piece sent to the server
@@ -141,7 +141,7 @@ function leafletLoad(cb){if(window.L)return cb();const c=document.createElement(
   const s=document.createElement("script");s.src="lib/leaflet.js";s.onload=cb;s.onerror=()=>{MAPUI.F.msg=["The map could not be opened. Check the internet connection and try again.","bad"];gRender();};document.head.appendChild(s);}
 function vMapSel(){const F=MAPUI.F;let o='<button class="link" data-act="mapcancel">‹ Cancel</button><h1>Choose a new map area</h1>';
   if(F.step==="pick"){const a=F.box?bboxKm2(F.box):0,big=a>MAPMAX;
-    o+='<div class="card"><p>1. Move and zoom the map until the whole project area is on the screen.<br>2. Tap <b>Draw the rectangle</b>, then drag from one corner of the project area to the opposite corner.<br>3. Tap <b>Fetch the map</b>.</p><div id="lmap" class="lmap"></div><p class="small muted">Map data '+MAPOSM+'. This step needs an internet connection.</p>'+
+    o+='<div class="card"><p>1. Move and zoom the map until the whole project area is on the screen.<br>2. Tap <b>Draw the rectangle</b>, then drag from one corner of the project area to the opposite corner.<br>3. Tap <b>Fetch the map</b>.</p><div id="lmap" class="lmap"></div><p class="small muted">Map data '+mapCredit()+'. This step needs an internet connection.</p>'+
       '<div class="row"><button data-act="mapdraw" class="'+(F.draw?"pri":"")+'">'+(F.draw?"Now drag on the map…":"Draw the rectangle")+'</button><button data-act="mapscreen">Use the area now on the screen</button></div>'+
       '<div id="mapsize">'+mapSizeHtml(F)+"</div>"+(F.msg?'<div class="note '+F.msg[1]+'">'+esc(F.msg[0])+"</div>":"")+
       '<div class="row"><button class="pri tap" data-act="mapfetch"'+(F.box&&!big&&!F.busy?"":" disabled")+">"+(F.busy?"Fetching the map… this can take a minute":"Fetch the map")+"</button></div></div>";
@@ -159,7 +159,7 @@ const mapSizeHtml=F=>{if(!F.box)return '<p class="small muted">No rectangle yet.
 const mapBare=M=>({f:1,bbox:M.bbox,b:M.b,r:M.r,p:M.p||[],nb:M.nb,nr:M.nr,np:(M.p||[]).length,meta:M.meta,name:M.name});
 function mapSelMount(){const el=document.getElementById("lmap"),F=MAPUI.F;if(!el||!F||F.step!=="pick")return;
   leafletLoad(()=>{if(!document.getElementById("lmap")||el._done)return;el._done=true;const b=(MAPS.cur||{}).bbox||MAPDEF.bbox;
-    const m=LMAP=window.L.map(el,{zoomSnap:.5});window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:MAPOSM}).addTo(m);
+    const m=LMAP=window.L.map(el,{zoomSnap:.5});window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:mapCredit()}).addTo(m);
     if(F.view)m.setView(F.view[0],F.view[1]);else m.fitBounds([[b[0],b[1]],[b[2],b[3]]]);
     const show=()=>{if(F.rect){m.removeLayer(F.rect);F.rect=null;}if(F.box)F.rect=window.L.rectangle([[F.box[0],F.box[1]],[F.box[2],F.box[3]]],{color:"#b3261e",weight:3,fillOpacity:.08}).addTo(m);const s=document.getElementById("mapsize");if(s)s.innerHTML=mapSizeHtml(F);
       const fb=document.querySelector('button[data-act="mapfetch"]');if(fb)fb.disabled=!(F.box&&bboxKm2(F.box)<=MAPMAX&&!F.busy);};
