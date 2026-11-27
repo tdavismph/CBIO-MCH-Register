@@ -739,12 +739,13 @@ function vPerson(){
 }
 /* ----- visit form ----- */
 function vVisit(){
-  const F=UI.f,p=subj(F.kind,F.id),role=S.sess.role,qs=questions(F.slot,role,F.a,p);
+  const F=UI.f,p=subj(F.kind,F.id),role=S.sess.role,dz=danger(F,p);
+  // With a danger sign, nothing may slow the referral: the questions not yet answered are put aside and the visit can be saved at once.
+  const qs=questions(F.slot,role,F.a,p).filter(q=>!dz.length||F.a[q.id]!==undefined);
   const mins=Math.max(1,Math.round(qs.length*0.6));
   let h='<div class="card"><div class="row"><div class="grow"><h1>'+esc(t(SLOTNAME[F.slot]))+"</h1><p>"+nameOf(F.kind,p)+'</p></div><span class="chip info">'+qs.length+" "+esc(t("items"))+" · "+esc(t("about"))+" "+mins+" "+esc(t("min"))+'</span></div><div id="qs">'+qs.map(q=>qHtml(q,F,p)).join("")+"</div>";
-  const dz=danger(F,p);
-  if(dz.length)h+='<div class="note bad"><b>'+esc(t("Danger signs. Refer now."))+"</b> "+esc(dz.map(t).join("; "))+"</div>";
-  if(F.miss&&F.miss.some(id=>F.a[id]===undefined))h+='<div class="note warn">'+esc(t("Answer every question marked in red. In a list, choose None of the above if nothing applies."))+"</div>";
+  if(dz.length)h+='<div class="note bad"><b>'+esc(t("Danger signs. Refer now."))+"</b> "+esc(dz.map(t).join("; "))+". The other questions are not needed today. Touch Save now, and help the family to leave for the health facility.</div>";
+  if(!dz.length&&F.miss&&F.miss.some(id=>F.a[id]===undefined))h+='<div class="note warn">'+esc(t("Answer every question marked in red. In a list, choose None of the above if nothing applies."))+"</div>";
   if(role==="chv")h+='<div class="q"><div class="seg"><button data-ans="support" data-v="1" class="'+(F.a.support?"on":"")+'">'+esc(t("Ask for CHW support"))+"</button></div></div>";
   return h+'<div class="row"><button class="pri" data-act="savevisit">'+esc(t("Save"))+'</button><button data-act="person" data-kind="'+F.kind+'" data-id="'+F.id+'">'+esc(t("Cancel"))+"</button></div></div>";
 }
@@ -768,7 +769,7 @@ function danger(F,p){const a=F.a,o=[];
 }
 function saveVisit(){
   const F0=UI.f,p0=subj(F0.kind,F0.id),miss=questions(F0.slot,S.sess.role,F0.a,p0).filter(q=>((q.ty==="multi"||(q.ty==="vax"&&S.cfg.vax.some(x=>ageD(p0)>=x[1]-3&&!(p0.vax||{})[x[0]])))&&!Array.isArray(F0.a[q.id]))||((q.ty==="yn"||q.ty==="pick")&&F0.a[q.id]===undefined));
-  if(miss.length){F0.miss=miss.map(q=>q.id);return keep();}
+  if(miss.length&&!danger(F0,p0).length){F0.miss=miss.map(q=>q.id);return keep();}   // with a danger sign the visit saves at once
   const F=UI.f,p=subj(F.kind,F.id),a=Object.assign({},F.a),dz=danger(F,p),sup=!!a.support;delete a.support;
   const v={id:uid("v"),subj:p.id,kind:F.kind,hhId:p.hhId,slot:F.slot,date:TODAY,by:S.sess.id,role:S.sess.role,a,support:sup||(dz.length>0&&S.sess.role==="chv")};
   put("v",v);
@@ -1359,7 +1360,7 @@ function vSet(){
     '<h3>Data elements</h3><div class="tblwrap"><table><tr><th>Indicator</th><th>DHIS2 data element</th></tr>'+DHIS2_IND.map(i=>"<tr><td>"+esc(i[3])+"</td><td>"+inp("de|"+i[0],c.de[i[0]],i[1])+"</td></tr>").join("")+"</table></div>"+
     (adm2?'<p class="small muted">Saved as you type, with the programme\'s other settings.</p>':'<p class="small muted">Only the administrator can change these.</p>')+"</div>";}
   if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included)</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
-  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.15. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
+  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.16. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
   return h;}
 
 /* >>> src/geo (do not edit here; edit src/geo_core.js, src/geo_mch.js and src/pages.js, then run build.py) >>> */
