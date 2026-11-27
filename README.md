@@ -2,7 +2,7 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.13.** This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
+**Status: pilot build 0.14.** This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
 
 ## What it does
 
@@ -14,6 +14,13 @@ A maternal and child health home visit register for Community Health Workers (CH
 - Modelled lives saved and DALYs averted (Lives Saved Tool method, simplified), measured mortality, coverage indicators
 - Administrator Reports page: programme summary (lives saved and DALYs averted to date), coverage for a chosen period beside the previous period and the baseline, mortality, worker activity, and action lists; each table downloads as a CSV file and the page prints or saves as a PDF
 - English and Swahili; works offline once opened
+
+## Changes in build 0.14
+
+- **Counselling pages.** A new tab for CHWs, volunteers, supervisors and the administrator, with 28 pages in four groups (pregnancy, newborn, child, household). Each page has a picture, an opening question, three or four messages and a commitment to ask for. The code is in `src/pages.js` and the pictures in `pages/`.
+- **In the home visit.** After a CHW or volunteer saves a visit, the Register offers up to four pages that fit what the visit found (for example a "No" to iron tablets, or a vaccine still due). For each page the worker records whether she counselled and whether the family agreed to try. The answers are kept on the visit record (`cp`).
+- **Status of the content.** The messages were written for this Register in line with current guidance and are a **draft for review: not yet pre-tested or clinically reviewed**. Each page says so.
+- **Pictures and credit.** The pictures are from Care Group flip charts by Food for the Hungry and partners for Mozambique, South Sudan, Burundi and Uganda, and the Nurturing Care Group water, sanitation and hygiene module, produced with support from USAID and shared on caregroupinfo.org. Some carry captions in Portuguese or Kirundi, or advice from the year they were drawn.
 
 ## Changes in build 0.13
 
