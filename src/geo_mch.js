@@ -3,7 +3,7 @@
    or a child under 24 months, her own included). A Care Group area is the set of Neighbor Groups served by one CHW (12 groups).
    Both numbers are settings. The plan (groups, outlines, areas, volunteers, log) is kept with the programme's settings (S.cfg.plan),
    so every tablet receives it at its next sync. A proposal that is not yet fixed stays on the Administrator's tablet. */
-const MAPDEF={name:"Bogusero Ward, Kisii County",bbox:[-0.652,34.712,-0.628,34.760]};
+const MAPDEF={name:"Bogusero Ward, Kisii County",bbox:[-0.611,34.705,-0.587,34.753]};
 const MAPUI={F:null,mode:null,note:null};
 const CZ={good:15,poor:50};   // location accuracy in metres: good, and the limit beyond which it is poor
 const CZCB={cb:"Nobody home",kids:"Only children home",busy:"Adult cannot talk now",ill:"Adult too ill or unable to answer",lang:"No shared language"};

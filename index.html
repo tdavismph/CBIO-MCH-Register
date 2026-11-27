@@ -1407,7 +1407,7 @@ if(typeof module!=="undefined")module.exports={mapTrim,bboxKm2,RTYPES,PTYPES};
 /* the map now in use */
 const MAPS={cur:null,def:null,loading:false,v:"default"};
 function mapLoad(cb){if(MAPS.cur)return cb&&cb();if(MAPS.def){MAPS.cur=MAPS.def;return cb&&cb();}
-  if(MAPS.loading)return;MAPS.loading=true;const s=document.createElement("script");s.src="map/default.js?v=1";   // the number changes when the built-in map file changes, so that a stored older copy is not used
+  if(MAPS.loading)return;MAPS.loading=true;const s=document.createElement("script");s.src="map/default.js?v=2";   // the number changes when the built-in map file changes, so that a stored older copy is not used
   s.onload=()=>{MAPS.loading=false;MAPS.def=window.CBIO_MAP_DEFAULT;MAPS.cur=MAPS.cur||MAPS.def;cb&&cb();};s.onerror=()=>{MAPS.loading=false;MAPS.err=true;cb&&cb();};document.head.appendChild(s);}
 const mapIsDefault=()=>!MAPS.cur||MAPS.cur===MAPS.def||!MAPS.cur.meta;
 
@@ -1710,7 +1710,7 @@ function ngDraw(c,X,Y,k,M,ov,W,H,labels){const ox=(PLAN.o[1]-M.bbox[1])*1e5,oy=(
    or a child under 24 months, her own included). A Care Group area is the set of Neighbor Groups served by one CHW (12 groups).
    Both numbers are settings. The plan (groups, outlines, areas, volunteers, log) is kept with the programme's settings (S.cfg.plan),
    so every tablet receives it at its next sync. A proposal that is not yet fixed stays on the Administrator's tablet. */
-const MAPDEF={name:"Bogusero Ward, Kisii County",bbox:[-0.652,34.712,-0.628,34.760]};
+const MAPDEF={name:"Bogusero Ward, Kisii County",bbox:[-0.611,34.705,-0.587,34.753]};
 const MAPUI={F:null,mode:null,note:null};
 const CZ={good:15,poor:50};   // location accuracy in metres: good, and the limit beyond which it is poor
 const CZCB={cb:"Nobody home",kids:"Only children home",busy:"Adult cannot talk now",ill:"Adult too ill or unable to answer",lang:"No shared language"};
