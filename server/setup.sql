@@ -165,6 +165,13 @@ begin
       fails = case when coalesce(p_pin, '') <> '' then 0 else fails end,
       locked_until = case when coalesce(p_pin, '') <> '' then null else locked_until end
     where id = v_id returning * into w;
+    -- a volunteer moved to another CHW (Care Group boundaries, build 0.12): her households' records follow her
+    if w.role = 'chv' and coalesce(p_worker->>'chwId', '') <> '' and (p_worker->>'chwId') is distinct from w.chw_id then
+      select cg into v_cg from public.cbio_workers where id = p_worker->>'chwId' and role = 'chw' and prog is not distinct from w.prog;
+      if not found then return jsonb_build_object('ok', false, 'error', 'no_such_chw'); end if;
+      update public.cbio_workers set chw_id = p_worker->>'chwId', cg = v_cg where id = v_id returning * into w;
+      update public.cbio_records set chw = w.chw_id, seq = nextval('public.cbio_seq') where cgv = v_id;
+    end if;
     if coalesce(p_pin, '') <> '' then delete from public.cbio_sessions where worker_id = v_id; end if;
     return jsonb_build_object('ok', true, 'worker', public.cbio_worker_json(w, true));
   end if;
