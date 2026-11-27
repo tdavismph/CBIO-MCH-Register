@@ -7,6 +7,18 @@
 -- calls the functions below, which check the worker's session and limit her to her own
 -- households (a Care Group Volunteer), her Care Group (a CHW) or everything (administrator).
 
+-- Guard: stop at once if this is the CMD Register's database (project cmd-register) and not the CBIO+ MCH Register's (project cbio-home-visit-register).
+do $guard$
+declare n bigint := 0;
+begin
+  if to_regclass('public.cmd_workers') is not null then
+    execute 'select count(*) from public.cmd_workers' into n;
+    if n > 0 then
+      raise exception 'WRONG PROJECT: this database holds the CMD Register (cmd_workers has % rows). This script is for the CBIO+ MCH Register. Nothing was changed. Open the Supabase project "cbio-home-visit-register" and run it there.', n;
+    end if;
+  end if;
+end $guard$;
+
 create extension if not exists pgcrypto with schema extensions;
 
 create table if not exists public.cbio_workers (
