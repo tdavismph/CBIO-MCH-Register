@@ -2,7 +2,7 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.20.** This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
+**Status: pilot build 0.21.** This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
 
 ## What it does
 
@@ -14,6 +14,16 @@ A maternal and child health home visit register for Community Health Workers (CH
 - Modelled lives saved and DALYs averted (Lives Saved Tool method, simplified), measured mortality, coverage indicators
 - Administrator Reports page: programme summary (lives saved and DALYs averted to date), coverage for a chosen period beside the previous period and the baseline, mortality, worker activity, and action lists; each table downloads as a CSV file and the page prints or saves as a PDF
 - English and Swahili; works offline once opened
+
+## Changes in build 0.21
+
+- **KPC rounds after the baseline.** In Settings the administrator enters up to four planned dates (for example every two years, or one date at the end of the project). A date can be changed until its sample is drawn. From 14 days before a date, the administrator's Overview and Report 8 show a reminder. "Draw the sample" chooses households at random from the Register (the number set by the slider, in each age group) and shares them among the census pairs, who see them under "KPC interviews to do" with the landmark and a link that opens the location in a map app.
+- **Children aged 24 to 59 months are listed at the census** (name, sex, date of birth) whenever a KPC is planned. They are kept on the household record for sampling and get no routine visits. Children who pass 24 months on the Register are also in the sampling list.
+- **One child chosen at random.** When a household has more than one child in an age group, the Register chooses one at random, once, and the interview is about that child. The questions use the child's name.
+- **Exclusive breastfeeding** is measured two ways: only breast milk yesterday for children aged 0 to 5 months (the DHS method), and exclusively breastfed to 6 months from the recall of carers of children aged 6 to 11 months (the age when liquids and then foods were first given). The report also shows the share still exclusively breastfed after each month.
+- **Vaccines:** the carer is asked whether the child has ever had any vaccine; then the card is asked for and pentavalent 1, pentavalent 3 and measles-rubella 1 are recorded from it. Zero-dose can be read both from the carer's report and from the card.
+- **Report 8** now shows every round in date order for each indicator, each with its confidence interval, and "Current, based on HVs" last. A home-visit figure outside the interval of a round is flagged "HVs higher" or "HVs lower", with a note on possible under-reporting or over-reporting during home visits.
+- **Server:** run `server/setup.sql` again. It adds the sample assignments, which only the administrator can create and only the Enumerators, Supervisors and the administrator receive.
 
 ## Changes in build 0.20
 
