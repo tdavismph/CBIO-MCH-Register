@@ -2,7 +2,7 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.24.** This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
+**Status: pilot build 0.25.** This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
 
 ## What it does
 
@@ -14,6 +14,15 @@ A maternal and child health home visit register for Community Health Workers (CH
 - Modelled lives saved and DALYs averted (Lives Saved Tool method, simplified), measured mortality, coverage indicators
 - Administrator Reports page: programme summary (lives saved and DALYs averted to date), coverage for a chosen period beside the previous period and the baseline, mortality, worker activity, and action lists; each table downloads as a CSV file and the page prints or saves as a PDF
 - English and Swahili; works offline once opened
+
+## Changes in build 0.25
+
+- **Sierra Leone is a third example country** ("Bo programme", about 1,900 households of example records). Mortality and baseline coverage are from the Sierra Leone DHS 2019; causes of death are from the Sierra Leone national mortality survey 2018-20 (Lancet Glob Health 2022;10:e114-23). The immunization schedule is still Kenya's with yellow fever added, and is to be replaced with Sierra Leone's.
+- **Example countries can be switched on and off** in the IGHA view and in Settings (example mode). Ghana is off at first, so the lists of roles stay short.
+- **"At full size" in the IGHA view:** for Sierra Leone the example's figures are multiplied up to 21,000 households. This is a multiplication of the example, not a separate calculation.
+- **Children over 24 months.** Routine visits end at 24 months and the child's page says so. A volunteer can touch "Ask the CHW to visit this child" for a child aged 24 to 59 months; the child then appears on the CHW's Due list until the CHW records a visit. The mortality report has a row for deaths at 24-59 months.
+- The Model page names the right survey for each country, and "Reset" restores that country's defaults.
+- No server change. A Sierra Leone database is not set up; `?c=sl` has no server address yet.
 
 ## Changes in build 0.24
 

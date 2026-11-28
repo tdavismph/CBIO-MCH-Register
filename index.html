@@ -189,7 +189,19 @@ const GH_CFG=(()=>{const c=clone(DEFAULT_CFG);c.country="Ghana";c.langs=["en"];
     pneu:[.612,"Theodoratou 2010; baseline GDHS 2022 (care sought)",1],itn:[.49,"Eisele 2010; baseline GDHS 2022 (children under 5)",1],mr1:[.87,"Sudfeld 2010; baseline GDHS 2022",1],
     vita:[.746,"Imdad 2017; baseline GDHS 2022 (6-59 months)",1],hw:[.472,"Cairncross 2010; baseline GDHS 2022",1]};
   c.iv.forEach(r=>{if(B[r[0]]){r[6]=B[r[0]][0];r[7]=B[r[0]][1];r[8]=B[r[0]][2];}});return c;})();
-const CFGS={Kenya:DEFAULT_CFG,Ghana:GH_CFG};
+// Sierra Leone. Mortality and baseline coverage: Sierra Leone DHS 2019 (five-year rates: neonatal 31, postneonatal 45, child 50 per 1,000 children aged 1; maternal mortality 717).
+// Causes of death: Sierra Leone national mortality survey 2018-20 (Carshon-Marsh et al., Lancet Glob Health 2022;10:e114-23). "infect" is other infectious and parasitic causes.
+// The immunization schedule is still the Kenya schedule with yellow fever added: to be replaced with Sierra Leone's.
+const SL_CFG=(()=>{const c=clone(DEFAULT_CFG);c.country="Sierra Leone";c.langs=["en"];c.yf=true;
+  c.rates={nmr:31,pn:66,ch:25,mmr:717};c.wast=[.043,.011];
+  c.neo={asphyxia:.32,sepsis:.30,preterm:.20,ari:.03,tetanus:0,other:.15};
+  c.pn={malaria:.38,infect:.28,diarrhoea:.08,pneumonia:.07,measles:.01,hiv:.01,other:.17};c.ch=clone(c.pn);
+  const B={sba:[.869,"Lee 2011; baseline SLDHS 2019",1],fac:[.834,"Blencowe 2011; baseline SLDHS 2019",1],td:[.851,"Blencowe 2010; baseline SLDHS 2019",1],
+    ebf_d:[.541,"Lamberti 2011; baseline SLDHS 2019",1],ebf_p:[.541,"Lamberti 2013; baseline SLDHS 2019",1],ors:[.853,"Munos 2010; baseline SLDHS 2019",1],zinc:[.578,"Walker & Black 2010; baseline SLDHS 2019",1],
+    pneu:[.857,"Theodoratou 2010; baseline SLDHS 2019 (care sought)",1],itn:[.591,"Eisele 2010; baseline SLDHS 2019",1],mr1:[.747,"Sudfeld 2010; baseline SLDHS 2019",1],
+    vita:[.694,"Imdad 2017; baseline SLDHS 2019 (6-59 months)",1],hw:[.217,"Cairncross 2010; baseline SLDHS 2019 (basic handwashing facility)",1]};
+  c.iv.forEach(r=>{if(B[r[0]]){r[6]=B[r[0]][0];r[7]=B[r[0]][1];r[8]=B[r[0]][2];}});return applyOpts(c);})();
+const CFGS={Kenya:DEFAULT_CFG,Ghana:GH_CFG,"Sierra Leone":SL_CFG};
 // Settings saved before the area switches existed gain them here.
 function fixCfg(c){if(!c)return c;const d=CFGS[c.country]||DEFAULT_CFG;
   if(c.rates&&c.rates.ch===undefined)c.rates.ch=d.rates.ch;if(!c.ch)c.ch=clone(c.pn||d.ch);if(!c.wast)c.wast=clone(d.wast);if(c.trend===undefined)c.trend=d.trend;if(c.spent===undefined)c.spent=0;
@@ -208,7 +220,23 @@ const PROGS=[
   p:{fac:.9,eibf:.7,chx:.45,warm:.78,ebfT:.68,mTd:.82,vaxE:.97,vaxL:.86,neo:.019,pnd:.017,n_ebf:.97,hh_lat:.72,hh_feces:.5,hh_water:.86,n_itn:.74,c_ors:.72,c_zinc:.58,c_pneu:.8,hh_hw:.61,c_fp:.46,c_vita:.88,p_ifa:.88,p_itn:.66,p_meal:.6,cgv:.82,chwv:.84},
   fn:["Ama","Akosua","Abena","Adwoa","Afia","Yaa","Akua","Esi","Serwaa","Afriyie","Konadu","Pokuaa"],ln:["Mensah","Boateng","Owusu","Asante","Osei","Agyeman","Appiah","Frimpong","Amoako","Opoku"],
   bn:["Kofi","Ama","Kwame","Efua","Yaw","Abena","Kwabena","Akua","Kojo","Adwoa","Akwasi","Afia"],vil:["Aframso","Bonyon","Dromankuma","Hiawoanwu","Kasei","Nkwanta","Anyinasu","Babaso","Kyenkyenkura","Miminaso","Teacherkrom","Nyamebekyere"],
-  chw:["Comfort Boateng","Emmanuel Osei","Gifty Mensah","Isaac Appiah","Mavis Owusu","Daniel Asante","Patience Agyeman","Samuel Frimpong","Abigail Opoku"],sup:"Kwame Mensah",fac:"Health centre (example)"}];
+  chw:["Comfort Boateng","Emmanuel Osei","Gifty Mensah","Isaac Appiah","Mavis Owusu","Daniel Asante","Patience Agyeman","Samuel Frimpong","Abigail Opoku"],sup:"Kwame Mensah",fac:"Health centre (example)"},
+ // Sierra Leone: about 2,000 households of example records. scale: the number of households the same programme would have at full size, used for the totals in the IGHA view.
+ {id:"sl",country:"Sierra Leone",name:"Bo programme",partner:"Partner C (example)",seed:41,n:16,x:"s",langs:["en"],scale:21000,
+  p:{fac:.93,eibf:.88,chx:.3,warm:.75,ebfT:.78,mTd:.92,vaxE:.95,vaxL:.9,neo:.027,pnd:.03,n_ebf:.9,hh_lat:.7,hh_feces:.6,hh_water:.8,n_itn:.84,c_ors:.93,c_zinc:.78,c_pneu:.92,hh_hw:.55,c_fp:.4,c_vita:.88,p_ifa:.85,p_itn:.8,p_meal:.6,cgv:.82,chwv:.84},
+  fn:["Fatmata","Mariama","Isatu","Kadiatu","Aminata","Hawa","Adama","Mabinty","Zainab","Jeneba","Sia","Finda"],ln:["Kamara","Sesay","Koroma","Bangura","Conteh","Turay","Mansaray","Jalloh","Kargbo","Sillah"],
+  bn:["Mohamed","Fatu","Ibrahim","Mary","Alie","Kumba","Sorie","Hassan","Abu","Yeabu","Musa","Isata"],vil:["Kakua","Baoma","Bumpe Ngao","Tikonko","Valunia","Wonde","Badjia","Bagbo","Komboya","Lugbu","Selenga","Gbo","Boama","Jaiama Bongor","Niawa Lenga","Bagbwe"],
+  chw:["Fatmata Kamara","Mohamed Sesay","Mariama Koroma","Ibrahim Bangura","Isatu Conteh","Alie Turay","Kadiatu Mansaray","Sorie Jalloh","Aminata Kargbo","Hassan Sillah","Hawa Kamara","Abu Sesay","Adama Koroma","Musa Bangura","Mabinty Conteh","Zainab Turay"],sup:"Jeneba Mansaray",fac:"Community health centre (example)"}];
+// Example countries switched off (Ghana at first), so that the lists of roles stay short. The switch is in the IGHA view and in Settings.
+const exOff=()=>Array.isArray(S.exOff)?S.exOff:["gh"];
+const exProgs=()=>{const off=exOff(),on=PROGS.filter(p=>!off.includes(p.id));return on.length?on:[PROGS[0]];};
+function exSwitch(){if(S.mode!=="example")return "";const off=exOff();
+  return '<div class="card noprint"><h3>Example countries</h3><p class="small muted">Switch a country off to shorten the lists. Its example records are rebuilt when it is switched on again.</p>'+PROGS.map(p=>'<label class="row" style="gap:10px;margin-block:6px;flex-wrap:nowrap"><input type="checkbox" data-exc="'+p.id+'"'+(off.includes(p.id)?"":" checked")+' style="width:22px;height:22px;flex:none;margin:0"> <span>'+esc(p.country+" · "+p.name)+"</span></label>").join("")+"</div>";}
+function scaleCard(){if(S.mode!=="example"||!PGD)return "";const rows=[];const keepPid=S.pid;
+  for(const sp of exProgs()){if(!sp.scale||!PGD[sp.id])continue;setProg(sp.id);const P=people(S.hh),m=lives(P),f=sp.scale/Math.max(1,S.hh.length);
+    rows.push("<tr><td>"+esc(sp.country+" · "+sp.name)+'</td><td class="n">'+S.hh.length.toLocaleString("en")+'</td><td class="n">'+f2(m.lives)+'</td><td class="n">'+sp.scale.toLocaleString("en")+'</td><td class="n">'+Math.round(m.lives*f)+" ("+Math.round(m.lo*f)+" to "+Math.round(m.hi*f)+')</td><td class="n">'+Math.round(m.tr*f)+'</td><td class="n">'+m.per1000.toFixed(1)+"</td></tr>");}
+  setProg(keepPid);if(!rows.length)return "";
+  return '<div class="card"><h3>At full size</h3><div class="tblwrap"><table><tr><th>Programme</th><th class="n">Example households</th><th class="n">Lives saved to date (modelled)</th><th class="n">Households at full size</th><th class="n">Lives saved at full size (range)</th><th class="n">With the trend correction</th><th class="n">Deaths averted per 1,000 live births</th></tr>'+rows.join("")+'</table></div><p class="small muted">The example holds a share of the households so that it opens quickly. The full-size figures multiply the example by the ratio of households; they are not a separate calculation.</p></div>';}
 
 /* ---------- language ---------- */
 const SW={"Due list":"Orodha ya kazi","Register":"Rejesta","Referrals":"Rufaa","My results":"Matokeo yangu","Overview":"Muhtasari","Indicators":"Viashiria","Model":"Kielelezo","Settings":"Mipangilio",
@@ -293,7 +321,7 @@ async function load(){await IDB.open();await mapBoot();const j=await IDB.get("st
   const L=await IDB.get("langs")||{};for(const k in L)LANGS[k]=L[k];
   lang=LANGS[S.lang]?S.lang:"en";for(const ty of TYPES)S[ty]=S[ty]||[];
   if(S.mode==="example"){const keep={};for(const ty of TYPES){keep[ty]=S[ty]||[];S[ty]=[];}demo(); // example records are rebuilt at each start, not stored
-    for(const ty of TYPES)for(const r of keep[ty]){const pid=r.pg&&PGD[r.pg]?r.pg:(Object.keys(PGD).find(k=>PGD[k][ty].some(x=>x.id===r.id))||PROGS[0].id),a=PGD[pid][ty],i=a.findIndex(x=>x.id===r.id);if(i<0)a.push(r);else a[i]=r;}
+    for(const ty of TYPES)for(const r of keep[ty]){if(r.pg&&!PGD[r.pg]&&PROGS.some(q=>q.id===r.pg))continue; /* its country is switched off */ const pid=r.pg&&PGD[r.pg]?r.pg:(Object.keys(PGD).find(k=>PGD[k][ty].some(x=>x.id===r.id))||PROGS[0].id),a=PGD[pid][ty],i=a.findIndex(x=>x.id===r.id);if(i<0)a.push(r);else a[i]=r;}
     VIX=null;for(const k in PGD)PGD[k].vix=null;}}
 // Several records saved in one action are written to the device once, when the action ends.
 let SAVEQ=false;
@@ -310,7 +338,7 @@ const by=(type,id)=>{const a=S[type];let x=BYX[type];if(!x||x.a!==a||x.n!==a.len
 /* ---------- server: sign-in and sync ---------- */
 // One entry per country database. A country's address is the app address followed by ?c= and its code, for example ?c=gh. Kenya is the default.
 const SERVERS={ke:{country:"Kenya",url:"https://gfnsviikjfczavcgpiok.supabase.co",key:"sb_publishable_yOmoOtyENRLgPBzt4W8u2Q_LoQ7nN-x"},
-  gh:{country:"Ghana",url:"",key:""}}; // Kenya: public values, safe to publish. Ghana: fill in when its database exists.
+  gh:{country:"Ghana",url:"",key:""},sl:{country:"Sierra Leone",url:"",key:""}}; // Kenya: public values, safe to publish. Ghana: fill in when its database exists.
 const SERVER=window.CBIO_SERVER||SERVERS[CC]||{country:CC.toUpperCase(),url:""};
 async function rpc(fn,args){let r;
   try{r=await fetch(SERVER.url+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"Content-Type":"application/json",apikey:SERVER.key,Authorization:"Bearer "+SERVER.key},body:JSON.stringify(args||{})});}catch(e){throw {code:"offline"};}
@@ -474,6 +502,7 @@ function tasks(kind,p,role){ // -> [{pri,txt,cls,act}]
   const lv=visitsOf(p.id).slice(-1)[0];
   if(lv&&lv.support&&!lv.supportDone)T.push({pri:1,txt:t("CHW support requested"),cls:"bad",sup:lv.id});
   const ns=nextSlot(kind,p);
+  if(kind==="c"&&p.ask&&!p.ask.done)T.push({pri:1,txt:"The volunteer asks for a visit (child over 24 months)",cls:"bad"});
   if(p.cSick&&!visitsOf(p.id).some(v=>v.role==="chw"))T.push({pri:1,txt:t("Sick on census day"),cls:"bad"});
   if(ns){const late=diff(TODAY,ns.due),lim=ns.first?14:3;
     if(late>=-(ns.fn?3:14)){const nb=kind==="c"&&ageD(p)<28&&!ns.fn; // visits in the first month are time-critical
@@ -630,12 +659,12 @@ function mortality(P){const {W,C}=P,lb=C.filter(c=>c.place&&c.reg<=addD(c.dob,28
 function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let x=Math.imul(seed^seed>>>15,1|seed);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296;};}
 function demo(){ // one set of example records for each programme
   const old={};(S.progs||[]).forEach(p=>old[p.id]=p.cfg);
-  S.progs=PROGS.map(p=>({id:p.id,country:p.country,name:p.name,partner:p.partner,langs:p.langs||null,cfg:old[p.id]&&old[p.id].ver===DEFAULT_CFG.ver&&old[p.id].country===p.country?old[p.id]:clone(CFGS[p.country])}));
+  S.progs=exProgs().map(p=>({id:p.id,country:p.country,name:p.name,partner:p.partner,langs:p.langs||null,cfg:old[p.id]&&old[p.id].ver===DEFAULT_CFG.ver&&old[p.id].country===p.country?old[p.id]:clone(CFGS[p.country])}));
   PGD={};S.pid=null;VIX=null;
-  for(const p of PROGS){PGD[p.id]={vix:null};for(const ty of TYPES)PGD[p.id][ty]=[];setProg(p.id);demoOne(p);VIX=null;}
+  for(const p of exProgs()){PGD[p.id]={vix:null};for(const ty of TYPES)PGD[p.id][ty]=[];setProg(p.id);demoOne(p);VIX=null;}
   const s=S.sess;if(!["admin","igha"].includes(s.role)&&!(PGD[s.prog]&&PGD[s.prog].staff.some(x=>x.id===s.id)))S.sess={role:"chw",id:"s_chw0",prog:"ke"};
   if(S.sess.role==="admin"&&!PGD[S.sess.prog])S.sess={role:"igha",id:null,prog:null};
-  setProg(PGD[S.sess.prog]?S.sess.prog:PROGS[0].id);
+  setProg(PGD[S.sess.prog]?S.sess.prog:exProgs()[0].id);
 }
 const EXLM=[["Brown iron-sheet house","House with a green door","Mud-walled house","Brick house with a blue gate","House behind the banana grove","House with a water tank","Timber house","House beside the tea plot"],[" below the primary school"," near the tea buying centre"," on the path to the river"," behind the church"," next to the posho mill"," above the road"," near the borehole"," past the market stalls"]];
 function demoOne(sp){
@@ -817,12 +846,13 @@ function vPerson(){
   const {kind,id}=UI.f,p=subj(kind,id);if(!p)return "";const hh=by("hh",p.hhId),T=tasks(kind,p),vs=visitsOf(id),ro=S.sess.role;
   let h='<button class="link" data-go="reg">← '+esc(t("Register"))+"</button>"+(UI.f.dz&&UI.f.dz.length?'<div class="note bad"><b>Visit saved. Danger sign: no counselling today.</b> '+esc(UI.f.dz.map(t).join("; "))+". A referral is on record. Help the family to leave for the health facility now. The counselling pages wait for the next visit.</div>":"")+'<div class="card"><h1>'+nameOf(kind,p)+'</h1><p class="muted">'+esc(hh.village+" · "+hh.head)+"</p>";
   if(kind==="w"&&p.preg)h+="<p>"+esc(t("Expected date of delivery"))+": <b>"+p.edd+"</b></p>";
-  if(kind==="c")h+="<p>"+esc(t("Date of birth"))+": <b>"+p.dob+"</b>"+(p.bw?" · "+p.bw+" g":"")+"</p>";
+  if(kind==="c")h+="<p>"+esc(t("Date of birth"))+": <b>"+p.dob+"</b>"+(p.bw?" · "+p.bw+" g":"")+"</p>"+(ageD(p)>=730&&active(p)?'<p class="note">This child is over 24 months. Routine home visits have ended. '+(ro==="chv"?"When you hear that the child is ill or not growing well, ask the CHW to visit.":"A visit is made when the volunteer asks for one.")+"</p>":"");
   h+='<div class="row">'+T.map(x=>'<span class="chip '+x.cls+'">'+esc(x.txt)+"</span>").join("")+"</div>";
   if(active(p)&&ro!=="admin"){const ns=nextSlot(kind,p);h+='<div class="row">'+
     (ns&&diff(TODAY,ns.due)>=-(ns.fn?3:14)?'<button class="pri" data-act="visit" data-kind="'+kind+'" data-id="'+id+'" data-slot="'+ns.slot+'">'+esc(t("Start visit"))+(ns.fn?"":": "+esc(t(SLOTNAME[ns.slot])))+"</button>":ns?'<span class="chip info">'+esc(t("Next visit"))+": "+esc(t(SLOTNAME[ns.slot]))+" · "+ns.due+"</span>":"")+
     (ro==="chw"?'<button data-act="visit" data-kind="'+kind+'" data-id="'+id+'" data-slot="'+(kind==="w"?"FW":"FC")+'">'+esc(t("Follow-up visit"))+"</button>":"")+
     (kind==="w"&&p.preg?'<button data-act="birth" data-id="'+id+'">'+esc(t("Record birth"))+"</button>":"")+
+    (kind==="c"&&ro==="chv"&&ageD(p)>=730&&ageD(p)<=1826&&!(p.ask&&!p.ask.done)?'<button data-act="askchw" data-id="'+id+'">Ask the CHW to visit this child</button>':"")+
     '<button data-act="refer" data-kind="'+kind+'" data-id="'+id+'">'+esc(t("Refer to health facility"))+'</button><button data-act="death" data-kind="'+kind+'" data-id="'+id+'">'+esc(t("Record death"))+"</button></div>";}
   h+="</div>";
   if(kind==="c"){h+='<div class="card"><h3>'+esc("Vaccines")+'</h3><div class="row">'+S.cfg.vax.map(x=>{const g=(p.vax||{})[x[0]],late=!g&&ageD(p)>x[1]+14;return '<span class="chip '+(g?"good":late?"warn":"")+'">'+x[0]+(g?" ✓":"")+"</span>";}).join("")+"</div></div>";}
@@ -866,6 +896,7 @@ function saveVisit(){
   const F=UI.f,p=subj(F.kind,F.id),a=Object.assign({},F.a),dz=danger(F,p),sup=!!a.support;delete a.support;
   const v={id:uid("v"),subj:p.id,kind:F.kind,hhId:p.hhId,slot:F.slot,date:TODAY,by:S.sess.id,role:S.sess.role,a,support:sup||(dz.length>0&&S.sess.role==="chv")};
   put("v",v);
+  if(F.kind==="c"&&S.sess.role==="chw"&&p.ask&&!p.ask.done){p.ask.done=TODAY;put("c",p);} // the visit the volunteer asked for
   if(F.kind==="c"){p.vax=p.vax||{};(a.c_vax||[]).forEach(x=>p.vax[x]=TODAY);if(a.n_wt){p.bw=p.bw||a.n_wt;if(a.n_wt<2500&&ageD(p)<28)p.small=1;}put("c",p);}
   if(S.sess.role==="chw"){S.v.filter(x=>x.subj===p.id&&x.support&&!x.supportDone&&x.id!==v.id).forEach(x=>{x.supportDone=1;put("v",x);});
     S.r.filter(r=>r.subj===p.id&&r.st==="done"&&r.fu&&!r.fuDone).forEach(r=>{r.fuDone=1;put("r",r);});}
@@ -1099,7 +1130,7 @@ function vRep(){REPDATA={};const IG=S.sess.role==="igha";if(IG){if(!PGD[REP.prog
   // 3 mortality
   const ex=exposure(C,R),ageDth=d=>{const c=by("c",d.subj);return c?diff(d.date,c.dob):null;},cd=D.filter(d=>d.kind==="c").map(ageDth),cnt=f=>cd.filter(f).length,rr=S.cfg.rates,tally=(arr)=>{const o={};arr.forEach(x=>{o[x]=(o[x]||0)+1;});return Object.keys(o).sort((a,b)=>o[b]-o[a]).map(k=>[k,o[k]]);};
   const va=D.filter(d=>d.va);
-  h+='<h2 class="rep">3. Mortality</h2><div class="card"><h3>Deaths in the period</h3>'+tbl("deaths","Deaths in the period",["Age at death","Deaths","Deaths expected at baseline mortality"],[["0-6 days",cnt(a=>a<7),""],["7-27 days",cnt(a=>a>=7&&a<28),""],["All neonatal (0-27 days)",cnt(a=>a<28),ex.eNeo.toFixed(1)],["1-11 months",cnt(a=>a>=28&&a<365),""],["12-23 months",cnt(a=>a>=365),""],["All 1-23 months",cnt(a=>a>=28),ex.ePn.toFixed(1)],
+  h+='<h2 class="rep">3. Mortality</h2><div class="card"><h3>Deaths in the period</h3>'+tbl("deaths","Deaths in the period",["Age at death","Deaths","Deaths expected at baseline mortality"],[["0-6 days",cnt(a=>a<7),""],["7-27 days",cnt(a=>a>=7&&a<28),""],["All neonatal (0-27 days)",cnt(a=>a<28),ex.eNeo.toFixed(1)],["1-11 months",cnt(a=>a>=28&&a<365),""],["12-23 months",cnt(a=>a>=365&&a<730),""],["All 1-23 months",cnt(a=>a>=28&&a<730),ex.ePn.toFixed(1)],["24-59 months",cnt(a=>a>=730),ex.eCh.toFixed(1)],
       ["Maternal deaths",D.filter(d=>d.kind==="w").length,(B.length*rr.mmr/1e5).toFixed(2)],["Stillbirths",W.filter(w=>w.sb&&inR(w.del,R)).length,""]],{num:[1,2]})+
     '<p class="small muted">Deaths expected at baseline mortality is the number that would have occurred among the children and births under observation in the period if mortality had stayed at the baseline rate. Small differences from the deaths recorded can be chance.</p></div>'+
     '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))"><div class="card"><h3>Probable cause ('+va.length+" of "+D.length+" reviewed)</h3>"+tbl("causes","Probable causes of death",["Cause","Deaths"],tally(va.map(d=>d.va.cause||"Unknown")),{num:[1]})+"</div>"+
@@ -1134,7 +1165,8 @@ function vRep(){REPDATA={};const IG=S.sess.role==="igha";if(IG){if(!PGD[REP.prog
   h+=repKpc(P,IG);
   return h;}
 /* ---------- IGHA level: each country shown separately, without names ---------- */
-function vIgha(){REPDATA={};const R=repRange(),PG=S.progs||[],pc=(n,d)=>d?Math.round(100*n/d)+"%":"–";
+function vIgha(){return vIgha0()+scaleCard()+exSwitch();}
+function vIgha0(){REPDATA={};const R=repRange(),PG=S.progs||[],pc=(n,d)=>d?Math.round(100*n/d)+"%":"–";
   if(!PGD||!PG.length)return '<div class="card"><h1>Countries</h1><p>The country comparison needs the de-identified central database, which is not yet connected. Open the example data to see how it works.</p></div>';
   const X=PG.map(p=>withProg(p.id,()=>{const P=people(S.hh),{C,W,H}=P,D=S.d.filter(d=>inR(d.date,R)),B=C.filter(c=>c.place&&inR(c.dob,R)),V=S.v.filter(v=>inR(v.date,R)),va=D.filter(d=>d.va),
       cd=D.filter(d=>d.kind==="c").map(d=>{const c=by("c",d.subj);return c?diff(d.date,c.dob):0;}),RF=S.r.filter(r=>inR(r.date,R));
@@ -1441,10 +1473,10 @@ function vModel(){const c=S.cfg,P=people(S.hh);
   const inp=(path,v,step)=>'<input type="number" step="'+(step||"any")+'" data-cfg="'+path+'" value="'+v+'">';
   let h="<h1>"+esc(t("Model"))+'</h1><div class="note">For each age band (0-27 days, 1-23 months, 24-59 months) and each cause of death, the proportional reduction is 1 − Π(1 − e·a·(p − b) / (1 − e·a·b)), where e is effectiveness, a the fraction of that cause the intervention can affect, p measured coverage and b baseline coverage. Deaths averted are the reduction × the cause’s share × deaths expected at baseline mortality for the child-time observed. This is the Lives Saved Tool approach with fewer interventions and no demographic projection. Maternal deaths averted are not modelled. Values without a KDHS source are assumptions to replace with the project’s own baseline.</div>'+covTable(P);
   h+='<div class="card"><h3>Baseline mortality and DALY settings</h3><div class="tblwrap"><table>'+
-    "<tr><td>Neonatal mortality per 1,000 live births (KDHS 2022)</td><td>"+inp("rates.nmr",c.rates.nmr)+"</td></tr>"+
-    "<tr><td>Deaths at 1-23 months per 1,000 live births (derived from KDHS 2022: infant 32, under-five 41)</td><td>"+inp("rates.pn",c.rates.pn)+"</td></tr>"+
+    "<tr><td>Neonatal mortality per 1,000 live births ("+(c.country==="Sierra Leone"?"SLDHS 2019":c.country==="Ghana"?"GDHS 2022":"KDHS 2022")+")</td><td>"+inp("rates.nmr",c.rates.nmr)+"</td></tr>"+
+    "<tr><td>Deaths at 1-23 months per 1,000 live births (derived from the same survey: postneonatal deaths plus 45% of deaths at 12-59 months)</td><td>"+inp("rates.pn",c.rates.pn)+"</td></tr>"+
     "<tr><td>Deaths at 24-59 months per 1,000 live births (from the DHS child mortality rate, with 45% of deaths at 12-59 months assumed to fall before 24 months)</td><td>"+inp("rates.ch",c.rates.ch)+"</td></tr>"+
-    "<tr><td>Maternal mortality per 100,000 live births (2019 census)</td><td>"+inp("rates.mmr",c.rates.mmr)+"</td></tr>"+
+    "<tr><td>Maternal mortality per 100,000 live births ("+(c.country==="Sierra Leone"?"SLDHS 2019":c.country==="Ghana"?"Maternal Health Survey 2017":"2019 census")+")</td><td>"+inp("rates.mmr",c.rates.mmr)+"</td></tr>"+
     "<tr><td>Trend correction: rise in coverage that would have happened without the programme, in percentage points a year (an assumption; replace with the change between two national surveys)</td><td>"+inp("trend",c.trend)+"</td></tr>"+
     "<tr><td>Programme cost so far, US$ (for the cost of each life saved; 0 hides it)</td><td>"+inp("spent",c.spent||0)+"</td></tr>"+
     "<tr><td>Years of life lost per child death, undiscounted (GBD reference life table)</td><td>"+inp("yll.undisc",c.yll.undisc)+"</td></tr>"+
@@ -1453,7 +1485,7 @@ function vModel(){const c=S.cfg,P=people(S.hh);
   h+='<div class="card"><h3>Interventions</h3><div class="tblwrap"><table><tr><th>Intervention</th><th>Cause</th><th>Effect</th><th>Affected</th><th>Baseline</th><th>Source</th></tr>'+
     c.iv.map((v,i)=>"<tr><td>"+esc(v[1])+"</td><td>"+esc(v[3])+"</td><td>"+inp("iv."+i+".4",v[4])+"</td><td>"+inp("iv."+i+".5",v[5])+"</td><td>"+inp("iv."+i+".6",v[6])+'</td><td class="small">'+(v[8]?"":'<span class="chip warn">assumed</span> ')+esc(v[7])+"</td></tr>").join("")+"</table></div></div>";
   const cs=(k,title,src)=>'<div class="card"><h3>'+title+'</h3><div class="tblwrap"><table>'+Object.keys(c[k]).map(x=>"<tr><td>"+esc(x)+"</td><td>"+inp(k+"."+x,c[k][x])+"</td></tr>").join("")+'</table></div><p class="small muted">'+src+"</p></div>";
-  h+=cs("neo","Causes of neonatal death (share)","WHO-MCEE estimates for Kenya, 2015, as published by UNICEF.")+cs("pn","Causes of death at 1-23 months (share)","Derived from Ministry of Health under-five shares (2021). Malaria share varies by zone. Replace with current WHO estimates for Kenya.")+cs("ch","Causes of death at 24-59 months (share)","Set to the shares at 1-23 months until a source by age is entered.");
+  h+=cs("neo","Causes of neonatal death (share)",c.country==="Sierra Leone"?"Sierra Leone national mortality survey 2018-20 (Lancet Glob Health 2022). Tetanus is not listed separately there.":"WHO-MCEE estimates for Kenya, 2015, as published by UNICEF.")+cs("pn","Causes of death at 1-23 months (share)",c.country==="Sierra Leone"?"Sierra Leone national mortality survey 2018-20, deaths at 1-59 months. infect = other infectious and parasitic causes.":"Derived from Ministry of Health under-five shares (2021). Malaria share varies by zone. Replace with current WHO estimates for Kenya.")+cs("ch","Causes of death at 24-59 months (share)","Set to the shares at 1-23 months until a source by age is entered.");
   {const m=lives(P),sv=sofala(1),lo=sofala(c.sens.lo),hi=sofala(c.sens.hi),pc=x=>(100*x).toFixed(0)+"%",nb=nutBase();
    h+='<div class="card"><h3>Age bands and the nutrition pathway</h3><div class="tblwrap"><table><tr><th>Age band</th><th class="n">Deaths expected at baseline</th><th class="n">Lives saved (modelled)</th></tr>'+[["0-27 days",m.ex.eNeo,m.byBand.neo],["1-23 months",m.ex.ePn,m.byBand.pn],["24-59 months",m.ex.eCh,m.byBand.ch]].map(r=>"<tr><td>"+r[0]+'</td><td class="n">'+r[1].toFixed(1)+'</td><td class="n">'+r[2].toFixed(2)+"</td></tr>").join("")+"</table></div>"+
      '<p class="small muted">Home visits stop at 24 months. For 24-59 months the model assumes that each practice continues at the level last measured; the KPC rounds test that assumption. Children count in that band only while they are on the Register at that age.</p>'+
@@ -1467,7 +1499,7 @@ function vModel(){const c=S.cfg,P=people(S.hh);
      '<p class="small muted">This model: Area A '+pc(sv.A)+", Area B "+pc(sv.B)+". Lives use "+sv.births.toLocaleString("en")+" births a year (148,444 children under 5 divided by 4.5), five years in Area A and two and a half in Area B; the lower figure assumes coverage rose steadily to the end, the higher that it reached its final level halfway. "+
      "This model leaves out care for pneumonia and treatment of malaria, for which the project tables give no baseline, so it is expected to fall below the published figure. Neither estimate is corrected for the national fall in mortality over the same years. "+
      "Shares of deaths by cause for Mozambique in those years are only partly sourced (neonatal share from the DHS; AIDS, diarrhoea and measles from WHO/CHERG 2010); the malaria, pneumonia and other shares are assumptions still to be checked.</p></div>";}
-  return h+'<div class="row"><button data-act="resetcfg">Reset to Kenya defaults</button></div>';}
+  return h+'<div class="row"><button data-act="resetcfg">Reset to the defaults for '+esc(c.country)+"</button>"+'<span></span></div>';}
 /* ---------- KPC survey (Knowledge, Practice and Coverage): an independent check by Enumerators ----------
    Baseline round: during the census, every nth household with a child in an age group is chosen for a longer interview (systematic sampling).
    Later rounds: on dates the administrator sets (up to four, and changeable), the Register draws a random sample of households from its own lists and gives them to the Enumerators.
@@ -1635,9 +1667,10 @@ function vSet(){
     '<h3>Community unit of each Care Group</h3><div class="tblwrap"><table><tr><th>Care Group</th><th>DHIS2 organisation unit</th></tr>'+S.staff.filter(x=>x.role==="chw").sort((a,b)=>(a.cg||0)-(b.cg||0)).map(w=>"<tr><td>Care Group "+(w.cg||"")+" · "+esc(w.name)+"</td><td>"+inp("ou|"+w.id,c.ou[w.id],"CBIO_CG"+(w.cg||""))+"</td></tr>").join("")+"</table></div>"+
     '<h3>Data elements</h3><div class="tblwrap"><table><tr><th>Indicator</th><th>DHIS2 data element</th></tr>'+DHIS2_IND.map(i=>"<tr><td>"+esc(i[3])+"</td><td>"+inp("de|"+i[0],c.de[i[0]],i[1])+"</td></tr>").join("")+"</table></div>"+
     (adm2?'<p class="small muted">Saved as you type, with the programme\'s other settings.</p>':'<p class="small muted">Only the administrator can change these.</p>')+"</div>";}
+  h+=exSwitch();
   if(["admin","sup"].includes(S.sess.role))h+=setKpc();
   if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included)</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
-  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.24. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
+  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.25. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
   return h;}
 
 /* >>> src/geo (do not edit here; edit src/geo_core.js, src/geo_mch.js and src/pages.js, then run build.py) >>> */
@@ -2375,6 +2408,7 @@ document.addEventListener("click",e=>{
   if(A==="showmap")return go("cmap",{focus:d.id});
   if(A==="person")return go("person",{kind:d.kind,id:d.id});
   if(A==="visit")return go("visit",{kind:d.kind,id:d.id,slot:d.slot,a:{}});
+  if(A==="askchw"){const c=by("c",d.id);if(!c)return;c.ask={date:TODAY,by:S.sess.id};put("c",c);return render();}
   if(A==="savevisit")return saveVisit();
   if(A==="addp")return go("addp",{kind:d.kind,hh:d.hh,a:{}});
   if(A==="savehh"){if(!val("f_head"))return;put("hh",{id:uid("h"),chvId:S.sess.id,village:val("f_vil"),head:val("f_head")});return go("reg");}
@@ -2475,6 +2509,7 @@ document.addEventListener("change",e=>{const el=e.target,d=el.dataset;
     if(S.mode==="live"){rpc("cbio_save_worker",{p_token:S.auth.token,p_worker:body,p_pin:""}).then(res=>{authMsg=res&&res.ok?t("Saved")+": "+w.name:errText(res&&res.error||"server");return sync().then(()=>go("staff"));},e=>{authMsg=errText(e.code);render();});return;}
     w[d.link]=el.value||null;put("staff",w);return render();}
   if(d.qsel){stash();UI.f[d.qsel]=el.value;if(d.qsel==="wid"||d.qsel==="kind")UI.f.a={};return keep();}
+  if(d.exc){const off=exOff().filter(x=>x!==d.exc);if(!el.checked)off.push(d.exc);if(PROGS.every(p=>off.includes(p.id)))return render();S.exOff=off;demo();save();return render();}
   if(d.kpc){if(S.sess.role!=="admin")return;const K=S.cfg.kpc=KPC();if(d.kpc.startsWith("rd")){const i=+d.kpc.slice(2);if(K.drawn["r"+(i+1)])return;K.rounds[i]=el.value||"";}else K[d.kpc]=d.kpc==="base"?el.checked:d.kpc==="s1"||d.kpc==="s2"?clamp(+el.value/100,.01,1):Math.max(1,+el.value||1);save();pushCfg();const y=window.scrollY;render();window.scrollTo(0,y);return;}
   if(d.opt){if(S.sess.role!=="admin")return;S.cfg[d.opt]=el.checked;applyOpts(S.cfg);save();if(live())pushCfg();render();return;}
   if(d.dhis){if(S.sess.role!=="admin")return;const c=dhisCfg();if(d.dhis==="scheme")c.scheme=el.value;else{const [k,id]=d.dhis.split("|");c[k][id]=el.value.trim();}save();pushCfg();return;}
