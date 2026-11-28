@@ -2,7 +2,7 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.23.** This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
+**Status: pilot build 0.24.** This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
 
 ## What it does
 
@@ -14,6 +14,17 @@ A maternal and child health home visit register for Community Health Workers (CH
 - Modelled lives saved and DALYs averted (Lives Saved Tool method, simplified), measured mortality, coverage indicators
 - Administrator Reports page: programme summary (lives saved and DALYs averted to date), coverage for a chosen period beside the previous period and the baseline, mortality, worker activity, and action lists; each table downloads as a CSV file and the page prints or saves as a PDF
 - English and Swahili; works offline once opened
+
+## Changes in build 0.24
+
+- **The lives-saved model now runs to 59 months**, in three age bands: 0-27 days, 1-23 months and 24-59 months. Home visits still stop at 24 months; for 24-59 months the model assumes each practice continues at the level last measured, and says so on the Model page. Children count in that band only while they are on the Register at that age.
+- **Two interventions added:** drinking water treated or from a safe source (Cairncross 2010), and a malaria test for fever the same or next day (treatment efficacy from Thwing 2011, reduced by an assumed factor for children tested but not treated in time). Both baselines are marked as assumed.
+- **Nutrition pathway.** Where a baseline KPC has at least 100 MUAC measurements, the share of children with a MUAC under 12.5 cm at home visits is compared with that baseline, and deaths from pneumonia, diarrhoea, measles and other infections are scaled by the hazard ratios for wasting in Olofin et al. 2013 (PLoS ONE 8(5):e64636). Without such a baseline the pathway is left out.
+- **Trend correction.** The Overview and the Model page also give lives saved after allowing for a rise in coverage that would have happened without the programme (a setting, in percentage points a year; the default of 1 is an assumption).
+- **Cost of each life saved**, when the administrator enters the programme cost so far on the Model page.
+- **Deworming** is asked at the 18-month visit and in the KPC, and is reported as coverage. It adds no modelled lives.
+- **Check against a published result.** The Model page runs the same formulas on the baseline and final coverage of the Food for the Hungry Care Group project in Sofala, Mozambique (2005-2010) and shows the result beside the published Lives Saved Tool estimate (30% fewer under-5 deaths, 6,848 lives; Perry et al. 2015) and the project's own Bellagio estimate (43%, 27,278). This model gives 19% (range 11% to 23%) and 2,300 to 3,500 lives. It leaves out care for pneumonia and malaria treatment, for which the project tables have no baseline, and some shares of deaths by cause for Mozambique in those years are assumptions still to be checked.
+- Settings saved by an earlier build gain the new rates and interventions when opened. No server change.
 
 ## Changes in build 0.23
 

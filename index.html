@@ -144,10 +144,13 @@ const DEFAULT_CFG={ver:10,country:"Kenya",
  // 10 scheduled visits: [slot, anchor, offset days, window days]
  slots:[["P1","reg",0,30],["P2","edd",-42,35],["N1","dob",1,2],["N3","dob",3,2],["N7","dob",7,5],["W6","dob",42,28],["W14","dob",98,42],["M6","dob",183,60],["M9","dob",274,90],["M18","dob",548,150]],
  chwCovisit:["P2","N1"],
- rates:{nmr:21,pn:15,mmr:355}, // per 1,000 live births; per 100,000 for mmr
+ rates:{nmr:21,pn:15,ch:5,mmr:355}, // per 1,000 live births; per 100,000 for mmr. pn = deaths at 1-23 months, ch = deaths at 24-59 months
+ wast:[.043,.006], // children under 5 with moderate and with severe wasting at baseline (KDHS 2022: 4.9% wasted, 0.6% severely)
+ trend:1, spent:0, // trend: rise in coverage that would have happened without the programme, in percentage points a year; spent: programme cost so far, US$
  yll:{undisc:88.9,disc:30.8}, sens:{lo:0.6,hi:1.2},
  neo:{asphyxia:.316,preterm:.246,sepsis:.158,congenital:.138,ari:.067,tetanus:.009,diarrhoea:.003,other:.063},
  pn:{pneumonia:.22,diarrhoea:.21,malaria:.08,measles:.02,hiv:.08,other:.39},
+ ch:{pneumonia:.22,diarrhoea:.21,malaria:.08,measles:.02,hiv:.08,other:.39},
  // [id, label, band, cause, effectiveness, affected fraction, baseline coverage, source, baseline is sourced?]
  malaria:true,yf:false,mv:false, // area switches: malaria-endemic area; yellow fever vaccine and malaria vaccine in the schedule
  optVax:{yf:[["YF",274]],mv:[["MV1",183],["MV2",213],["MV3",274],["MV4",730]]},
@@ -166,14 +169,21 @@ const DEFAULT_CFG={ver:10,country:"Kenya",
      ["mr1","Measles-rubella first dose","pn","measles",.85,1,.89,"Sudfeld 2010; baseline KDHS 2022",1],
      ["rota","Rotavirus vaccine, full course","pn","diarrhoea",.135,1,.85,"Approximation; baseline assumed",0],
      ["vita","Vitamin A in the last 6 months (6-23 months)","pn","diarrhoea",.12,.6,.636,"Imdad 2017; baseline KDHS 2022",1],
-     ["hw","Handwashing place with soap and water","pn","diarrhoea",.48,1,.535,"Cairncross 2010; baseline KDHS 2022",1]]};
+     ["hw","Handwashing place with soap and water","pn","diarrhoea",.48,1,.535,"Cairncross 2010; baseline KDHS 2022",1],
+     ["water","Drinking water treated or from a safe source","pn","diarrhoea",.17,1,.60,"Cairncross 2010 (water quality); baseline assumed",0],
+     ["mal","Malaria test for fever the same or next day","pn","malaria",.60,1,.50,"Treatment efficacy 99% (Thwing 2011), reduced to 60% for children tested but not treated in time: an assumption; baseline assumed",0]]};
+// Interventions whose effect continues at 24-59 months. Coverage is not measured at home visits after 24 months, so the model assumes the practice continues at the level last measured.
+const IVCH=["ors","zinc","pneu","itn","mr1","vita","hw","water","mal"];
+// Hazard ratios for death by cause in children with moderate and with severe wasting, against children who are not wasted (Olofin et al. 2013, PLoS ONE 8(5):e64636, Table 5, weight-for-height, WHO 2006 standards).
+// Malaria is left out: the study could not estimate it. "infect" is other infectious causes, used where a country's cause list has that group.
+const NUTHR={pneumonia:[4.66,9.68],diarrhoea:[3.41,12.33],measles:[2.58,9.63],infect:[2.73,11.21]};
 
 const clone=o=>JSON.parse(JSON.stringify(o));
 // Ghana: mortality and baseline coverage from the Ghana DHS 2022; maternal mortality from the Ghana Maternal Health Survey 2017; schedule from the Ghana Health Service.
 const GH_CFG=(()=>{const c=clone(DEFAULT_CFG);c.country="Ghana";c.langs=["en"];
   c.vax=[["BCG",0],["OPV0",0],["HEPB0",0],["OPV1",42],["PENTA1",42],["PCV1",42],["ROTA1",42],["OPV2",70],["PENTA2",70],["PCV2",70],["ROTA2",70],
          ["OPV3",98],["PENTA3",98],["PCV3",98],["ROTA3",98],["IPV1",98],["IPV2",213],["MR1",274],["YF",274],["MR2",548],["MENA",548]];
-  c.rates={nmr:17,pn:16,mmr:310};c.yf=true;c.optVax.mv=[["MV1",183],["MV2",213],["MV3",274],["MV4",548]];
+  c.rates={nmr:17,pn:16,ch:7,mmr:310};c.wast=[.048,.012];c.yf=true;c.optVax.mv=[["MV1",183],["MV2",213],["MV3",274],["MV4",548]];
   const B={sba:[.876,"Lee 2011; baseline GDHS 2022",1],fac:[.862,"Blencowe 2011; baseline GDHS 2022",1],td:[.738,"Blencowe 2010; baseline GDHS 2022",1],
     ebf_d:[.526,"Lamberti 2011; baseline GDHS 2022",1],ebf_p:[.526,"Lamberti 2013; baseline GDHS 2022",1],ors:[.398,"Munos 2010; baseline GDHS 2022",1],zinc:[.35,"Walker & Black 2010; baseline GDHS 2022",1],
     pneu:[.612,"Theodoratou 2010; baseline GDHS 2022 (care sought)",1],itn:[.49,"Eisele 2010; baseline GDHS 2022 (children under 5)",1],mr1:[.87,"Sudfeld 2010; baseline GDHS 2022",1],
@@ -181,7 +191,10 @@ const GH_CFG=(()=>{const c=clone(DEFAULT_CFG);c.country="Ghana";c.langs=["en"];
   c.iv.forEach(r=>{if(B[r[0]]){r[6]=B[r[0]][0];r[7]=B[r[0]][1];r[8]=B[r[0]][2];}});return c;})();
 const CFGS={Kenya:DEFAULT_CFG,Ghana:GH_CFG};
 // Settings saved before the area switches existed gain them here.
-function fixCfg(c){if(!c)return c;const d=CFGS[c.country]||DEFAULT_CFG;if(!c.dhis2)c.dhis2={scheme:"code",de:{},ou:{}};for(const k of ["malaria","yf","mv"])if(c[k]===undefined)c[k]=d[k];if(!c.optVax)c.optVax=clone(d.optVax);return c;}
+function fixCfg(c){if(!c)return c;const d=CFGS[c.country]||DEFAULT_CFG;
+  if(c.rates&&c.rates.ch===undefined)c.rates.ch=d.rates.ch;if(!c.ch)c.ch=clone(c.pn||d.ch);if(!c.wast)c.wast=clone(d.wast);if(c.trend===undefined)c.trend=d.trend;if(c.spent===undefined)c.spent=0;
+  if(c.iv)for(const r of d.iv)if(!c.iv.some(x=>x[0]===r[0]))c.iv.push(clone(r)); // settings saved before build 0.24 gain the new interventions
+  if(!c.dhis2)c.dhis2={scheme:"code",de:{},ou:{}};for(const k of ["malaria","yf","mv"])if(c[k]===undefined)c[k]=d[k];if(!c.optVax)c.optVax=clone(d.optVax);return c;}
 // Rebuilds the immunization schedule from the two vaccine switches.
 function applyOpts(c){const o=c.optVax,ids=new Set(o.yf.concat(o.mv).map(x=>x[0]));let v=c.vax.filter(x=>!ids.has(x[0]));if(c.yf)v=v.concat(o.yf);if(c.mv)v=v.concat(o.mv);
   c.vax=v.map((x,i)=>[x,i]).sort((a,b)=>a[0][1]-b[0][1]||a[1]-b[1]).map(x=>x[0]);return c;}
@@ -400,6 +413,7 @@ const QS=[
  ["c_mdd","num","Food groups eaten yesterday (0-8)",["M9","M18"],"chv"],
  ["c_bf","yn","Still breastfeeding",["M9","M18"],"chv"],
  ["c_vita","yn","Vitamin A in the last 6 months (card)",["M9","M18"],"chv"],
+ ["c_deworm","yn","Deworming medicine in the last 6 months (card or mother's report)",["M18"],"chv"],
  ["x_tx","multi","Treatment given",["FC"],"chw",["ORS and zinc","Amoxicillin","Malaria treatment after positive test"],null,1]
 ].map(q=>({id:q[0],ty:q[1],label:q[2],slots:q[3],role:q[4],opts:q[5],cond:q[6],neutral:q[7]}));
 const SLOTNAME={P1:"Pregnancy visit 1",P2:"Pregnancy visit 2 (birth plan)",N1:"Newborn day 1-2",N3:"Newborn day 3",N7:"Newborn day 7",W6:"6 weeks",W14:"14 weeks",M6:"6 months",M9:"9 months",M18:"18 months",FW:"Follow-up visit",FC:"Follow-up visit"};
@@ -503,30 +517,65 @@ function coverage0(P){ // measured coverage for each modelled intervention: {id:
   o.itn=lastYN(C,"n_itn");o.vita=lastYN(C.filter(c=>ageD(c)>=183),"c_vita");
   o.mr1=share(C.filter(c=>ageD(c)>=305&&cardSeen(c)),c=>(c.vax||{}).MR1);o.rota=share(C.filter(c=>ageD(c)>=126&&cardSeen(c)),c=>(c.vax||{}).ROTA3);
   const hh=H.filter(h=>hhLast(h.id,"hh_hw")!==undefined);o.hw=[hh.filter(h=>hhLast(h.id,"hh_hw")===1).length,hh.length];
+  const hw2=H.filter(h=>hhLast(h.id,"hh_water")!==undefined);o.water=[hw2.filter(h=>hhLast(h.id,"hh_water")===1).length,hw2.length];o.mal=ans("c_mal");
+  // nutrition: children aged 6 months or more by their latest upper-arm measurement (MUAC): [moderate 11.5-12.4 cm, severe under 11.5 cm, measured]
+  let nm=0,ns=0,nn=0;for(const c of C){if(c.death||ageD(c)<183)continue;const m=last(c.id,"c_muac");if(m===undefined||m===null)continue;nn++;if(m<11.5)ns++;else if(m<12.5)nm++;}o.muac=[nm,ns,nn];
   return o;
 }
+// Baseline for the nutrition pathway: MUAC measured in the baseline KPC, so that like is compared with like. Without at least 100 measurements the pathway is left out.
+function nutBase(){const V=vix();if(V.nb!==undefined)return V.nb;let m=0,sv=0,n=0;for(const k of S.k){if(k.r!=="base"||k.st!=="done")continue;for(const g of ["a","b"]){const x=k[g];if(x&&x.muac){n++;if(x.muac<11.5)sv++;else if(x.muac<12.5)m++;}}}return V.nb=n>=100?[m/n,sv/n,n]:null;}
 function exposure(C,R){ // expected baseline deaths, from person-time observed while registered (optionally within a period R)
-  let neo=0,pn=0;
+  let neo=0,pn=0,ch=0;
   for(const c of C){if(!c.dob)continue;const e0=c.death||TODAY,end=R&&R.b<e0?R.b:e0,s0=c.reg>c.dob?c.reg:c.dob,st=R&&R.a>s0?R.a:s0;if(end<st)continue;
-    const a0=diff(st,c.dob),a1=Math.min(diff(end,c.dob),730);
+    const a0=diff(st,c.dob),aE=diff(end,c.dob),a1=Math.min(aE,730),a2=Math.min(aE,1826);
     neo+=Math.max(0,Math.min(a1,28)-Math.min(a0,28))/28;
-    pn+=Math.max(0,a1-Math.max(a0,28))/702;}
-  return {neo,pn,eNeo:neo*S.cfg.rates.nmr/1000,ePn:pn*S.cfg.rates.pn/1000};
+    pn+=Math.max(0,a1-Math.max(a0,28))/702;
+    ch+=Math.max(0,a2-Math.max(a0,730))/1096;} // 24-59 months: children stay on the Register after their visits end
+  return {neo,pn,ch,eNeo:neo*S.cfg.rates.nmr/1000,ePn:pn*S.cfg.rates.pn/1000,eCh:ch*(S.cfg.rates.ch||0)/1000};
 }
-function model(P,mult){ // LiST-style: cause-specific reduction = 1 - prod(1 - e*af*(p-b)/(1-e*af*b))
-  mult=mult||1;const cov=coverage(P),ex=exposure(P.C),cfg=S.cfg,red={neo:{},pn:{}},parts=[];
-  for(const iv of cfg.iv){if(iv[0]==="itn"&&cfg.malaria===false)continue;const [id,label,band,cause,e0,af,b]=iv,c=cov[id]||[0,0],p=c[1]?c[0]/c[1]:b,e=clamp(e0*mult,0,.99);
+// The reductions by age band and cause, from coverage now against coverage at baseline. cov: {id:[yes,number]}; nut: {b:[moderate,severe],p:[moderate,severe],n} or null; up: rise in baseline coverage from the trend correction.
+function reductions(cfg,cov,mult,nut,up){const red={neo:{},pn:{},ch:{}},parts=[];
+  for(const iv of cfg.iv){if((iv[0]==="itn"||iv[0]==="mal")&&cfg.malaria===false)continue;const [id,label,band,cause,e0,af,b0]=iv,c=cov[id]||[0,0],b=Math.min(.98,b0+(up||0)),p=c[1]?c[0]/c[1]:b,e=clamp(e0*mult,0,.99);
     const x=clamp(e*af*(p-b)/(1-e*af*b),-.99,.99);
-    (red[band][cause]=red[band][cause]||[]).push({id,x});parts.push({id,label,band,cause,p,b,n:c[1],x});}
-  let total=0,per1000=0;
-  for(const band of ["neo","pn"]){const E=band==="neo"?ex.eNeo:ex.ePn,rate=band==="neo"?cfg.rates.nmr:cfg.rates.pn;
-    for(const cause in red[band]){const R=1-red[band][cause].reduce((m,i)=>m*(1-i.x),1),f=cfg[band][cause]||0;
-      total+=E*f*R;per1000+=rate*f*R;
+    (red[band][cause]=red[band][cause]||[]).push({id,x});parts.push({id,label,band,cause,p,b,n:c[1],x,lives:0});
+    if(band==="pn"&&IVCH.includes(id)){const x2=clamp(e*(p-b)/(1-e*b),-.99,.99);(red.ch[cause]=red.ch[cause]||[]).push({id,x:x2});}}
+  if(nut){const M=(pr,hr)=>1+pr[0]*(hr[0]-1)*mult+pr[1]*(hr[1]-1)*mult;parts.push({id:"nut",label:"Fewer children with a low upper-arm measurement (MUAC under 12.5 cm)",band:"pn",cause:"several",p:nut.p[0]+nut.p[1],b:nut.b[0]+nut.b[1],n:nut.n,x:0,lives:0,inv:1});
+    for(const band of ["pn","ch"])for(const cause in NUTHR){if(!(cfg[band]||{})[cause])continue;const x=clamp((band==="pn"?.6:1)*(1-M(nut.p,NUTHR[cause])/M(nut.b,NUTHR[cause])),-.99,.99);(red[band][cause]=red[band][cause]||[]).push({id:"nut",x});}}
+  return {red,parts};}
+function model(P,mult,trend){ // LiST-style: cause-specific reduction = 1 - prod(1 - e*af*(p-b)/(1-e*af*b)), for three age bands: 0-27 days, 1-23 months, 24-59 months
+  mult=mult||1;const cov=coverage(P),ex=exposure(P.C),cfg=S.cfg,nb=nutBase(),mu=cov.muac||[0,0,0],nut=nb&&mu[2]>=30?{b:nb,p:[mu[0]/mu[2],mu[1]/mu[2]],n:mu[2]}:null;
+  let up=0;if(trend){let t0=TODAY;for(const c of P.C)if(c.reg&&c.reg<t0)t0=c.reg;for(const w of P.W)if(w.reg&&w.reg<t0)t0=w.reg;up=(cfg.trend||0)/100*diff(TODAY,t0)/365.25/2;} // the average rise over the time the programme has run
+  const {red,parts}=reductions(cfg,cov,mult,nut,up);
+  let total=0,per1000=0;const byBand={neo:0,pn:0,ch:0};
+  for(const band of ["neo","pn","ch"]){const E=band==="neo"?ex.eNeo:band==="pn"?ex.ePn:ex.eCh,rate=band==="neo"?cfg.rates.nmr:band==="pn"?cfg.rates.pn:(cfg.rates.ch||0);
+    for(const cause in red[band]){const R=1-red[band][cause].reduce((m,i)=>m*(1-i.x),1),f=(cfg[band]||{})[cause]||0;
+      total+=E*f*R;per1000+=rate*f*R;byBand[band]+=E*f*R;
       const ln=red[band][cause].reduce((s,i)=>s+Math.log(1-i.x),0);
-      for(const i of red[band][cause]){const pt=parts.find(q=>q.id===i.id);pt.lives=ln?E*f*R*Math.log(1-i.x)/ln:0;}}}
-  return {lives:total,per1000,parts,ex,cov};
+      for(const i of red[band][cause]){const pt=parts.find(q=>q.id===i.id);pt.lives+=ln?E*f*R*Math.log(1-i.x)/ln:0;}}}
+  return {lives:total,per1000,parts,ex,cov,byBand,nut:!!nut,nb};
 }
-function lives(P){const m=model(P),lo=model(P,S.cfg.sens.lo).lives,hi=model(P,S.cfg.sens.hi).lives;return Object.assign(m,{lo:Math.min(lo,hi),hi:Math.max(lo,hi)});}
+function lives(P){const m=model(P),lo=model(P,S.cfg.sens.lo).lives,hi=model(P,S.cfg.sens.hi).lives;return Object.assign(m,{lo:Math.min(lo,hi),hi:Math.max(lo,hi),tr:model(P,1,true).lives});}
+/* Validation against a published result: Food for the Hungry, Sofala Province, Mozambique, 2005-2010. The same formulas are run on that project's own baseline and final coverage.
+   Coverage: the project's final evaluation tables (KPC surveys; Area A = first area, Area B = second). Mortality: Mozambique DHS 2003, Sofala, ten-year rates (neonatal 40, postneonatal 109, under-5 206).
+   Published: 30% fewer under-5 deaths and 6,848 lives saved (LiST; Perry et al. 2015, Glob Health Sci Pract 3(3):358-369). The project's final evaluation used the Bellagio calculator: 43% and 27,278. */
+const SOFALA={rates:{nmr:40,pn:134.6,ch:31.4},malaria:true,
+  neo:{preterm:.30,asphyxia:.25,sepsis:.28,tetanus:.03,diarrhoea:.02,congenital:.06,other:.06},
+  pn:{malaria:.27,pneumonia:.16,diarrhoea:.13,hiv:.14,measles:.014,injury:.06,other:.226},ch:{malaria:.27,pneumonia:.16,diarrhoea:.13,hiv:.14,measles:.014,injury:.06,other:.226},
+  // [id, band, cause, effect, affected, A baseline, A final, B baseline, B final]
+  iv:[["sba","neo","asphyxia",.30,1,.52,.786,.58,.768],["fac","neo","sepsis",.27,1,.52,.786,.58,.768],["td","neo","tetanus",.94,1,.47,.709,.53,.641],
+      ["ebf_d","pn","diarrhoea",.78,.35,.17,.766,.62,.867],["ebf_p","pn","pneumonia",.60,.35,.17,.766,.62,.867],["ors","pn","diarrhoea",.93,1,.71,.933,.63,.886],
+      ["hw","pn","diarrhoea",.48,1,.01,.505,.13,.432],["water","pn","diarrhoea",.17,1,.411,.854,.123,.882],["vita","pn","diarrhoea",.12,.6,.82,.941,.82,.97],
+      ["itn","pn","malaria",.55,1,.35,.798,.16,.874],["mr1","pn","measles",.85,1,.75,.95,.69,.913]],
+  uw:{A:[.262,.205],B:[.294,.194]}, // underweight (weight-for-age under -2) at baseline and final; hazard ratios for moderate underweight, Olofin 2013
+  uwHR:{pneumonia:3.11,diarrhoea:2.86,measles:3.12},kids:148444,share:{A:.42,B:.58},years:{A:5,B:2.5}};
+function sofala(mult){const Z=SOFALA,out={};
+  for(const ar of ["A","B"]){const k=ar==="A"?5:7,cfg={iv:Z.iv.map(r=>[r[0],"",r[1],r[2],r[3],r[4],r[k]]),malaria:true,pn:Z.pn,ch:Z.ch,neo:Z.neo},cov={};Z.iv.forEach(r=>{cov[r[0]]=[r[k+1]*1000,1000];});
+    const {red}=reductions(cfg,cov,mult,null,0),M=(pr,hr)=>1+pr*(hr-1)*mult;
+    for(const band of ["pn","ch"])for(const c in Z.uwHR)(red[band][c]=red[band][c]||[]).push({x:(band==="pn"?.6:1)*(1-M(Z.uw[ar][1],Z.uwHR[c])/M(Z.uw[ar][0],Z.uwHR[c]))});
+    let av=0;for(const band of ["neo","pn","ch"])for(const c in red[band])av+=Z.rates[band==="neo"?"nmr":band]*(Z[band][c]||0)*(1-red[band][c].reduce((m,i)=>m*(1-i.x),1));
+    out[ar]=av;}
+  const u5=Z.rates.nmr+Z.rates.pn+Z.rates.ch,births=Z.kids/4.5,lv=f=>Math.round(["A","B"].reduce((t,ar)=>t+births*Z.share[ar]*Z.years[ar]*out[ar]/1000*f,0));
+  return {pct:(out.A+out.B)/2/u5,A:out.A/u5,B:out.B/u5,births:Math.round(births),livesLin:lv(.5),livesMid:lv(.75)};}
 function onTime(P,track,R){let n=0,d=0;
   const ten=(k,p)=>{for(const s of sched(k,p)){if(dn(s.due)>dn(TODAY))continue;if(R&&!(s.due>=R.a&&s.due<=R.b))continue;if(k==="c"&&dn(s.due)<dn(p.reg))continue;if(k==="w"&&!p.preg&&!s.done)continue;
     if(p.death&&dn(s.due)>dn(p.death))continue;d++;if(s.done&&diff(s.done.date,s.due)<=s.win)n++;}};
@@ -685,7 +734,7 @@ function demoOne(sp){
       for(const q of KPCQ){const pr=PP[q[0]]*(g==="b"&&r==="r1"&&["vita","deworm","itn"].includes(q[0])?.9:1),v=RK()<.005?null:RK()<pr?1:0;
         if(q[2]==="h"){h[q[0]]=v;continue;}if(!q[2].includes(g)||age<q[3]||age>q[4]||(q[7]&&S.cfg.malaria===false))continue;if(q[5]&&ans[q[5]]!==1)continue;
         if(q[8]==="m"){const e=q[0]==="liq"?(RK()<PP.ebf6?6:Math.floor(RK()*6)):(ans.liq===6?6:RK()<.6?6:Math.max(ans.liq,Math.floor(RK()*6)));ans[q[0]]=e;continue;}ans[q[0]]=v;}
-      S.k.push(D({id:"k_"+r+i+X,hhId:null,r,date:addD(TODAY,d0-Math.floor(RK()*30)),by:en?en.id:"",st:"done",[g]:{age,ans,muac:age>=183?+(11.6+RK()*4.2+(r==="r1"?.3:0)).toFixed(1):null},h}));}}
+      S.k.push(D({id:"k_"+r+i+X,hhId:null,r,date:addD(TODAY,d0-Math.floor(RK()*30)),by:en?en.id:"",st:"done",[g]:{age,ans,muac:age>=183?(u=>+(u<(r==="r1"?.01:.02)?10.6+RK()*.8:u<(r==="r1"?.13:.18)?11.5+RK()*.9:12.5+RK()*3.5).toFixed(1))(RK()):null},h}));}}
   exPlan(sp.seed);
 }
 
@@ -1337,7 +1386,8 @@ function vFu(){const F=UI.f,r=by("r",F.id),p=subj(r.kind,r.subj),a=F.a=F.a||{},c
 /* ----- dashboards ----- */
 const f2=x=>(Math.abs(x)<10?x.toFixed(2):x.toFixed(1));
 function livesCard(P,title){const m=lives(P),y=S.cfg.yll;
-  return '<div class="card"><h3>'+esc(title||t("Lives saved (modelled)"))+'</h3><div class="big">'+f2(m.lives)+'</div><p class="small muted">'+esc(t("range"))+" "+f2(m.lo)+" – "+f2(m.hi)+" · "+esc(t("DALYs averted"))+" "+Math.round(m.lives*y.undisc)+" ("+Math.round(m.lives*y.disc)+" at 3% discount)</p></div>";}
+  return '<div class="card"><h3>'+esc(title||t("Lives saved (modelled)"))+'</h3><div class="big">'+f2(m.lives)+'</div><p class="small muted">'+esc(t("range"))+" "+f2(m.lo)+" – "+f2(m.hi)+" · "+esc(t("DALYs averted"))+" "+Math.round(m.lives*y.undisc)+" ("+Math.round(m.lives*y.disc)+" at 3% discount)</p>"+
+    '<p class="small muted">With the trend correction: '+f2(m.tr)+(S.cfg.spent>0&&m.lives>0?" · Cost for each life saved: US$ "+Math.round(S.cfg.spent/m.lives).toLocaleString("en")+(m.tr>0?" (US$ "+Math.round(S.cfg.spent/m.tr).toLocaleString("en")+" with the correction)":""):"")+"</p></div>";}
 function stat(label,val,sub){return '<div class="card"><h3>'+esc(label)+'</h3><div class="big">'+val+"</div>"+(sub?'<p class="small muted">'+esc(sub)+"</p>":"")+"</div>";}
 function behaviors(P){const {C,H}=P,cov=coverage(P),births=C.filter(c=>c.place),sh=(a,f)=>[a.filter(f).length,a.length];
   const eb=C.map(c=>visitsOf(c.id).filter(v=>v.a.n_ebf!==undefined)).filter(a=>a.length);
@@ -1363,7 +1413,7 @@ function vAdmin(){
   const P=people(S.hh),m=lives(P),mo=mortality(P),ot=onTime(P),y=S.cfg.yll,r=S.cfg.rates;
   const openR=S.r.filter(x=>x.st==="open").length;
   let h="<h1>"+esc(t("Overview"))+' <span class="muted small">'+esc(S.cfg.country+(curProg()?" · "+curProg().name+" · "+curProg().partner:""))+'</span></h1>'+(S.sess.role==="admin"?kpcDue().map(x=>'<div class="note warn">KPC round '+(x.i+1)+" is planned for "+x.d+'. Draw the sample in Settings when the Enumerators are ready, or change the date there. <button data-go="set">Settings</button></div>').join(""):"")+'<div class="grid">'+livesCard(P)+
-    stat("Per 1,000 live births",m.per1000.toFixed(1),"deaths averted before 24 months at current coverage")+
+    stat("Per 1,000 live births",m.per1000.toFixed(1),"deaths averted before 5 years at current coverage")+
     stat(t("Households"),S.hh.length,S.staff.filter(x=>x.role==="chw").length+" CHW areas · "+P.C.filter(active).length+" children · "+P.W.filter(w=>w.preg&&active(w)).length+" pregnant")+
     stat(t("Visits on time"),(pct(ot[0],ot[1])??"–")+"%",ot[0]+" / "+ot[1])+stat(t("Open referrals"),openR)+"</div>";
   const rate=(n,d,k)=>d?(n/d*k).toFixed(1):"–";
@@ -1389,18 +1439,34 @@ function vInd(){const I=indicators(people(S.hh));let g="",h="<h1>"+esc(t("Indica
   return h+'</table></div><p class="small muted">Last column and vertical mark: baseline coverage where one is set.</p><div class="row"><button data-act="copycsv">Copy as CSV</button><span id="copymsg" class="small muted"></span></div></div>';}
 function vModel(){const c=S.cfg,P=people(S.hh);
   const inp=(path,v,step)=>'<input type="number" step="'+(step||"any")+'" data-cfg="'+path+'" value="'+v+'">';
-  let h="<h1>"+esc(t("Model"))+'</h1><div class="note">For each cause of death, the proportional reduction is 1 − Π(1 − e·a·(p − b) / (1 − e·a·b)), where e is effectiveness, a the fraction of that cause the intervention can affect, p measured coverage and b baseline coverage. Deaths averted are the reduction × the cause’s share × deaths expected at baseline mortality for the child-time observed. This is the Lives Saved Tool approach with fewer interventions and no demographic projection. Maternal deaths averted are not modelled. Values without a KDHS source are assumptions to replace with the project’s own baseline.</div>'+covTable(P);
+  let h="<h1>"+esc(t("Model"))+'</h1><div class="note">For each age band (0-27 days, 1-23 months, 24-59 months) and each cause of death, the proportional reduction is 1 − Π(1 − e·a·(p − b) / (1 − e·a·b)), where e is effectiveness, a the fraction of that cause the intervention can affect, p measured coverage and b baseline coverage. Deaths averted are the reduction × the cause’s share × deaths expected at baseline mortality for the child-time observed. This is the Lives Saved Tool approach with fewer interventions and no demographic projection. Maternal deaths averted are not modelled. Values without a KDHS source are assumptions to replace with the project’s own baseline.</div>'+covTable(P);
   h+='<div class="card"><h3>Baseline mortality and DALY settings</h3><div class="tblwrap"><table>'+
     "<tr><td>Neonatal mortality per 1,000 live births (KDHS 2022)</td><td>"+inp("rates.nmr",c.rates.nmr)+"</td></tr>"+
     "<tr><td>Deaths at 1-23 months per 1,000 live births (derived from KDHS 2022: infant 32, under-five 41)</td><td>"+inp("rates.pn",c.rates.pn)+"</td></tr>"+
+    "<tr><td>Deaths at 24-59 months per 1,000 live births (from the DHS child mortality rate, with 45% of deaths at 12-59 months assumed to fall before 24 months)</td><td>"+inp("rates.ch",c.rates.ch)+"</td></tr>"+
     "<tr><td>Maternal mortality per 100,000 live births (2019 census)</td><td>"+inp("rates.mmr",c.rates.mmr)+"</td></tr>"+
+    "<tr><td>Trend correction: rise in coverage that would have happened without the programme, in percentage points a year (an assumption; replace with the change between two national surveys)</td><td>"+inp("trend",c.trend)+"</td></tr>"+
+    "<tr><td>Programme cost so far, US$ (for the cost of each life saved; 0 hides it)</td><td>"+inp("spent",c.spent||0)+"</td></tr>"+
     "<tr><td>Years of life lost per child death, undiscounted (GBD reference life table)</td><td>"+inp("yll.undisc",c.yll.undisc)+"</td></tr>"+
     "<tr><td>Years of life lost per child death, 3% discount</td><td>"+inp("yll.disc",c.yll.disc)+"</td></tr>"+
     "<tr><td>Range: effect sizes multiplied by (low, high)</td><td>"+inp("sens.lo",c.sens.lo)+" "+inp("sens.hi",c.sens.hi)+"</td></tr></table></div></div>";
   h+='<div class="card"><h3>Interventions</h3><div class="tblwrap"><table><tr><th>Intervention</th><th>Cause</th><th>Effect</th><th>Affected</th><th>Baseline</th><th>Source</th></tr>'+
     c.iv.map((v,i)=>"<tr><td>"+esc(v[1])+"</td><td>"+esc(v[3])+"</td><td>"+inp("iv."+i+".4",v[4])+"</td><td>"+inp("iv."+i+".5",v[5])+"</td><td>"+inp("iv."+i+".6",v[6])+'</td><td class="small">'+(v[8]?"":'<span class="chip warn">assumed</span> ')+esc(v[7])+"</td></tr>").join("")+"</table></div></div>";
   const cs=(k,title,src)=>'<div class="card"><h3>'+title+'</h3><div class="tblwrap"><table>'+Object.keys(c[k]).map(x=>"<tr><td>"+esc(x)+"</td><td>"+inp(k+"."+x,c[k][x])+"</td></tr>").join("")+'</table></div><p class="small muted">'+src+"</p></div>";
-  h+=cs("neo","Causes of neonatal death (share)","WHO-MCEE estimates for Kenya, 2015, as published by UNICEF.")+cs("pn","Causes of death at 1-23 months (share)","Derived from Ministry of Health under-five shares (2021). Malaria share varies by zone. Replace with current WHO estimates for Kenya.");
+  h+=cs("neo","Causes of neonatal death (share)","WHO-MCEE estimates for Kenya, 2015, as published by UNICEF.")+cs("pn","Causes of death at 1-23 months (share)","Derived from Ministry of Health under-five shares (2021). Malaria share varies by zone. Replace with current WHO estimates for Kenya.")+cs("ch","Causes of death at 24-59 months (share)","Set to the shares at 1-23 months until a source by age is entered.");
+  {const m=lives(P),sv=sofala(1),lo=sofala(c.sens.lo),hi=sofala(c.sens.hi),pc=x=>(100*x).toFixed(0)+"%",nb=nutBase();
+   h+='<div class="card"><h3>Age bands and the nutrition pathway</h3><div class="tblwrap"><table><tr><th>Age band</th><th class="n">Deaths expected at baseline</th><th class="n">Lives saved (modelled)</th></tr>'+[["0-27 days",m.ex.eNeo,m.byBand.neo],["1-23 months",m.ex.ePn,m.byBand.pn],["24-59 months",m.ex.eCh,m.byBand.ch]].map(r=>"<tr><td>"+r[0]+'</td><td class="n">'+r[1].toFixed(1)+'</td><td class="n">'+r[2].toFixed(2)+"</td></tr>").join("")+"</table></div>"+
+     '<p class="small muted">Home visits stop at 24 months. For 24-59 months the model assumes that each practice continues at the level last measured; the KPC rounds test that assumption. Children count in that band only while they are on the Register at that age.</p>'+
+     '<p class="small">'+(m.nut?"Nutrition pathway: included. At the baseline KPC "+pc(nb[0]+nb[1])+" of "+nb[2]+" children had a MUAC under 12.5 cm; at their latest home-visit measurement "+pc((m.cov.muac[0]+m.cov.muac[1])/m.cov.muac[2])+" of "+m.cov.muac[2]+" do. Deaths from pneumonia, diarrhoea, measles and other infections are scaled by the hazard ratios for wasting in Olofin et al. 2013.":"Nutrition pathway: not included. It needs a baseline KPC with at least 100 MUAC measurements and at least 30 children measured at home visits, so that the same measure is compared.")+"</p>"+
+     '<p class="small muted">Deworming is recorded as coverage but adds no modelled lives, because trials have not shown that it reduces deaths. Lives saved with the trend correction: '+f2(m.tr)+" (without: "+f2(m.lives)+").</p></div>";
+   h+='<div class="card"><h3>Check against a published result: Sofala, Mozambique, 2005-2010</h3><p class="small">The same formulas, run on the baseline and final coverage measured by the Food for the Hungry Care Group project in Sofala Province (two areas, about 148,000 children under 5), with Sofala mortality from the 2003 DHS (206 under-5 deaths per 1,000 births).</p>'+
+     '<div class="tblwrap"><table><tr><th>Estimate</th><th class="n">Fewer under-5 deaths at the end of the project</th><th class="n">Lives saved over the project</th></tr>'+
+     "<tr><td>This model</td><td class='n'>"+pc(sv.pct)+" (range "+pc(Math.min(lo.pct,hi.pct))+" to "+pc(Math.max(lo.pct,hi.pct))+")</td><td class='n'>"+sv.livesLin.toLocaleString("en")+" to "+sv.livesMid.toLocaleString("en")+"</td></tr>"+
+     "<tr><td>Published, Lives Saved Tool (Perry et al. 2015)</td><td class='n'>30%</td><td class='n'>6,848</td></tr>"+
+     "<tr><td>Project final evaluation 2010, Bellagio calculator</td><td class='n'>43%</td><td class='n'>27,278</td></tr></table></div>"+
+     '<p class="small muted">This model: Area A '+pc(sv.A)+", Area B "+pc(sv.B)+". Lives use "+sv.births.toLocaleString("en")+" births a year (148,444 children under 5 divided by 4.5), five years in Area A and two and a half in Area B; the lower figure assumes coverage rose steadily to the end, the higher that it reached its final level halfway. "+
+     "This model leaves out care for pneumonia and treatment of malaria, for which the project tables give no baseline, so it is expected to fall below the published figure. Neither estimate is corrected for the national fall in mortality over the same years. "+
+     "Shares of deaths by cause for Mozambique in those years are only partly sourced (neonatal share from the DHS; AIDS, diarrhoea and measles from WHO/CHERG 2010); the malaria, pneumonia and other shares are assumptions still to be checked.</p></div>";}
   return h+'<div class="row"><button data-act="resetcfg">Reset to Kenya defaults</button></div>';}
 /* ---------- KPC survey (Knowledge, Practice and Coverage): an independent check by Enumerators ----------
    Baseline round: during the census, every nth household with a child in an age group is chosen for a longer interview (systematic sampling).
@@ -1431,7 +1497,7 @@ const KPCQ=[
  ["penta3","From the card: is pentavalent 3 recorded?","a",365,729,"card","penta3"],
  ["mr1","From the card: is the first measles-rubella dose recorded?","a",365,729,"card","mr1"],
  ["vita","Did the child receive vitamin A in the last 6 months?","ab",183,1826,null,"vita"],
- ["deworm","Did the child receive deworming medicine in the last 6 months?","ab",365,1826,null,null],
+ ["deworm","Did the child receive deworming medicine in the last 6 months?","ab",365,1826,null,"deworm"],
  ["itn","Did the child sleep under a treated net last night?","ab",0,1826,null,"itn",1],
  ["diar","Has the child had diarrhoea in the last 2 weeks?","ab",0,1826,null,null],
  ["ors","Was the child given ORS for the diarrhoea?","ab",0,1826,"diar","ors"],
@@ -1508,7 +1574,7 @@ function kpcHome(P,R,asOf){const {C}=P,cid=new Set(C.map(c=>c.id)),V=S.v.filter(
   const KF={c_mdd:x=>x>=5,c_muac:x=>x<12.5},TL={};for(const v of V)for(const q in v.a){const x=v.a[q];if(x===undefined)continue;const t=TL[q]||(TL[q]=[0,0]);t[1]++;if(KF[q]?KF[q](x):x===1)t[0]++;}
   const va=q=>TL[q]||[0,0],sh=(A,f)=>[A.filter(f).length,A.length];
   o.anc4=sh(B.filter(c=>c.mAnc!==undefined),c=>c.mAnc>=4);o.td=sh(B.filter(c=>c.mTd!==undefined),c=>c.mTd>=2);o.fac=sh(B,c=>c.place==="f");o.sba=sh(B,c=>c.sba);o.eibf=sh(B,c=>c.eibf);
-  o.ebf=va("n_ebf");o.mdd=va("c_mdd");o.vita=va("c_vita");o.itn=va("n_itn");o.ors=va("c_ors");o.zinc=va("c_zinc");o.pneu=va("c_pneu");o.mal=va("c_mal");o.fp=va("c_fp");o.hw=va("hh_hw");o.water=va("hh_water");o.feces=va("hh_feces");o.muac=va("c_muac");
+  o.ebf=va("n_ebf");o.mdd=va("c_mdd");o.vita=va("c_vita");o.itn=va("n_itn");o.ors=va("c_ors");o.zinc=va("c_zinc");o.pneu=va("c_pneu");o.mal=va("c_mal");o.fp=va("c_fp");o.hw=va("hh_hw");o.water=va("hh_water");o.feces=va("hh_feces");o.muac=va("c_muac");o.deworm=va("c_deworm");
   const Y=C.filter(c=>{const a=diff(asOf,c.dob);return a>=365&&a<730&&!c.death&&cardSeen(c);});o.penta1=sh(Y,c=>(c.vax||{}).PENTA1);o.penta3=sh(Y,c=>(c.vax||{}).PENTA3);o.mr1=sh(Y,c=>(c.vax||{}).MR1);
   return o;}
 function repKpc(P0,IG){const P=people(S.hh.filter(h=>(by("staff",h.chvId)||{}).role==="chv")),pc=x=>Math.round(100*x)+"%",all=S.k.filter(k=>k.st==="done"),rounds=[...new Set(all.map(k=>k.r))].sort((x,y)=>x==="base"?-1:y==="base"?1:x<y?-1:1);
@@ -1571,7 +1637,7 @@ function vSet(){
     (adm2?'<p class="small muted">Saved as you type, with the programme\'s other settings.</p>':'<p class="small muted">Only the administrator can change these.</p>')+"</div>";}
   if(["admin","sup"].includes(S.sess.role))h+=setKpc();
   if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included)</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
-  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.23. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
+  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.24. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
   return h;}
 
 /* >>> src/geo (do not edit here; edit src/geo_core.js, src/geo_mch.js and src/pages.js, then run build.py) >>> */
