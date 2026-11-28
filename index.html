@@ -127,8 +127,10 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const TODAY=iso(new Date());
-const dn=s=>Math.round(Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/864e5);
-const addD=(s,n)=>{const d=new Date(Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))+n*864e5);return d.toISOString().slice(0,10)};
+// Day number of a date, and the date of a day number. Both are remembered, because reports ask for the same dates many thousands of times.
+const DNC=new Map(),NDC=new Map();
+const dn=s=>{let n=DNC.get(s);if(n===undefined){n=Math.round(Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/864e5);if(DNC.size<200000)DNC.set(s,n);}return n;};
+const addD=(s,n)=>{const k=dn(s)+n;let r=NDC.get(k);if(r===undefined){r=new Date(k*864e5).toISOString().slice(0,10);if(NDC.size<200000)NDC.set(k,r);}return r;};
 const diff=(a,b)=>dn(a)-dn(b);
 const uid=p=>p+"_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const pct=(n,d)=>d?Math.round(100*n/d):null;
@@ -280,10 +282,16 @@ async function load(){await IDB.open();await mapBoot();const j=await IDB.get("st
   if(S.mode==="example"){const keep={};for(const ty of TYPES){keep[ty]=S[ty]||[];S[ty]=[];}demo(); // example records are rebuilt at each start, not stored
     for(const ty of TYPES)for(const r of keep[ty]){const pid=r.pg&&PGD[r.pg]?r.pg:(Object.keys(PGD).find(k=>PGD[k][ty].some(x=>x.id===r.id))||PROGS[0].id),a=PGD[pid][ty],i=a.findIndex(x=>x.id===r.id);if(i<0)a.push(r);else a[i]=r;}
     VIX=null;for(const k in PGD)PGD[k].vix=null;}}
-function save(){const o=Object.assign({},S);for(const ty of TYPES)o[ty]=(PGD?[].concat(...Object.keys(PGD).map(k=>PGD[k][ty])):S[ty]).filter(r=>!r.demo);IDB.set("state",JSON.parse(JSON.stringify(o)));}
+// Several records saved in one action are written to the device once, when the action ends.
+let SAVEQ=false;
+function save(){if(SAVEQ)return;SAVEQ=true;queueMicrotask(()=>{SAVEQ=false;saveNow();});}
+function saveNow(){const o=Object.assign({},S);for(const ty of TYPES)o[ty]=(PGD?[].concat(...Object.keys(PGD).map(k=>PGD[k][ty])):S[ty]).filter(r=>!r.demo);IDB.set("state",JSON.parse(JSON.stringify(o)));}
 function put(type,rec){ELG=null;rec.u=Date.now();if(rec.demo){rec.demo=false;rec.ex=true;}if(S.mode==="example")rec.ex=true;if(PGD)rec.pg=S.pid;rec.dirty=!rec.ex;VIX=null;syncSoon();
   const a=S[type],i=a.findIndex(x=>x.id===rec.id);if(i<0)a.push(rec);else a[i]=rec;save();return rec;}
-const by=(type,id)=>S[type].find(x=>x.id===id);
+// Look-up by id through an index, so that reports stay fast with hundreds of thousands of records. The index is rebuilt when the list is replaced or changes length, and every hit is checked.
+const BYX={};
+const by=(type,id)=>{const a=S[type];let x=BYX[type];if(!x||x.a!==a||x.n!==a.length){x=BYX[type]={a,n:a.length,m:new Map()};for(let i=0;i<a.length;i++)if(!x.m.has(a[i].id))x.m.set(a[i].id,i);}
+  const i=x.m.get(id);if(i===undefined)return undefined;const r=a[i];if(r&&r.id===id)return r;BYX[type]=null;return a.find(y=>y.id===id);};
 
 /* ---------- sync (shared store, when signed in and online) ---------- */
 /* ---------- server: sign-in and sync ---------- */
@@ -326,10 +334,11 @@ async function sync(){
     try{S.plist=await rpc("cbio_programmes_list",{p_token:T});}catch(e){if(e.code==="not_signed_in"||e.code==="offline")throw e;S.plist=null;} // absent on a database set up before version 0.4
     const out=[];for(const ty of TYPES){if(ty==="staff")continue;for(const r of S[ty])if(r.dirty){const cgv=scopeOf(ty,r);if(cgv)out.push({r,p:{id:r.id,ty,cgv,u:r.u,body:Object.assign({},r,{dirty:false})}});}}
     for(let i=0;i<out.length;i+=200){const part=out.slice(i,i+200);await rpc("cbio_push",{p_token:T,p_records:part.map(x=>x.p)});part.forEach(x=>{x.r.dirty=false;});}
-    for(let n=0;n<50;n++){ // the first request re-reads a little, in case another tablet's save landed out of order
+    const at={},ix=ty=>{if(!at[ty]){const m=at[ty]=new Map();S[ty].forEach((y,i)=>m.set(y.id,i));}return at[ty];}; // where each record is, so that a large download merges quickly
+    for(let n=0,got=0;n<1000;n++){ // the first request re-reads a little, in case another tablet's save landed out of order
       const res=await rpc("cbio_pull",{p_token:T,p_since:Math.max(0,(S.auth.seq||0)-(n?0:50))});
-      for(const x of res.records){const a=S[x.ty],r=x.body;if(!a||x.ty==="staff")continue;const i=a.findIndex(y=>y.id===r.id);if(i<0)a.push(r);else if((a[i].u||0)<(r.u||0))a[i]=r;}
-      S.auth.seq=Math.max(S.auth.seq||0,res.seq||0);if(res.count<1000)break;}
+      for(const x of res.records){const a=S[x.ty],r=x.body;if(!a||x.ty==="staff")continue;const m=ix(x.ty),i=m.get(r.id);if(i===undefined){m.set(r.id,a.length);a.push(r);}else if((a[i].u||0)<(r.u||0))a[i]=r;}
+      S.auth.seq=Math.max(S.auth.seq||0,res.seq||0);got+=res.count;if(res.count<1000)break;if(n%5===4){syncMsg="… "+got;renderBar();}}
     if(S.planUnsent&&S.sess.role==="admin"){const pr=await rpc("cbio_settings_set",{p_token:T,p_body:S.cfg});if(pr&&pr.ok)S.planUnsent=false;} // Neighbor Groups fixed while offline
     const cfg=await rpc("cbio_settings_get",{p_token:T});if(cfg&&cfg.ver===DEFAULT_CFG.ver&&!S.planUnsent)S.cfg=fixCfg(cfg);
     planLoad();planTidy();mapSync();
@@ -402,6 +411,11 @@ const subj=(kind,id)=>by(kind==="w"?"w":"c",id);
 function vix(){if(!VIX){VIX={s:{},h:{}};for(const v of S.v){(VIX.s[v.subj]=VIX.s[v.subj]||[]).push(v);(VIX.h[v.hhId]=VIX.h[v.hhId]||[]).push(v);}
   const o=(a,b)=>a.date<b.date?-1:a.date>b.date?1:0;for(const k in VIX.s)VIX.s[k].sort(o);for(const k in VIX.h)VIX.h[k].sort(o);}return VIX;}
 const visitsOf=id=>vix().s[id]||[];
+// Records of one kind grouped by a field (for example referrals by person). Kept with the visit index, and rebuilt when the list is replaced or changes length.
+const NONE=Object.freeze([]);
+function gix(ty,key){const V=vix(),k=ty+"."+key,a=S[ty];let x=V[k];if(!x||x.a!==a||x.n!==a.length){const m=new Map();for(const r of a){const kk=r[key];let l=m.get(kk);if(!l)m.set(kk,l=[]);l.push(r);}x=V[k]={a,n:a.length,m};}return x.m;}
+const grp=(ty,key,id)=>gix(ty,key).get(id)||NONE;
+const grpAll=(ty,key,ids)=>{const m=gix(ty,key),o=[];for(const id of ids){const l=m.get(id);if(l)for(const r of l)o.push(r);}return o;};
 function last(id,q){const vs=visitsOf(id);for(let i=vs.length-1;i>=0;i--)if(vs[i].a[q]!==undefined)return vs[i].a[q];}
 function hhLast(hhId,q){const vs=vix().h[hhId]||[];for(let i=vs.length-1;i>=0;i--)if(vs[i].a[q]!==undefined)return vs[i].a[q];}
 const ageD=c=>diff(c.death||TODAY,c.dob);
@@ -438,7 +452,7 @@ function risk(kind,p){ // start-up priority: higher score is visited first. Weig
   return {s,R};}
 function tasks(kind,p,role){ // -> [{pri,txt,cls,act}]
   const T=[];if(!active(p))return T;
-  const refs=S.r.filter(r=>r.subj===p.id);
+  const refs=grp("r","subj",p.id);
   for(const r of refs){
     if(r.st==="open")T.push({pri:1,txt:t("Referral not yet completed")+": "+r.reason,cls:"bad"});
     if(r.st==="done"&&r.fu&&!r.fuDone&&diff(TODAY,r.fu)>=-1)T.push({pri:1,txt:t("Follow-up after referral"),cls:"bad",fu:r.id});
@@ -470,16 +484,19 @@ function tasks(kind,p,role){ // -> [{pri,txt,cls,act}]
 }
 function myHH(){const s=S.sess;if(s.role==="chv"||s.role==="enum")return S.hh.filter(h=>h.chvId===s.id);
   if(s.role==="chw"){const ids=S.staff.filter(x=>x.chwId===s.id).map(x=>x.id).concat(s.id);return S.hh.filter(h=>ids.includes(h.chvId));}return S.hh;}
-function people(hhs){const ids=new Set(hhs.map(h=>h.id));return {W:S.w.filter(w=>ids.has(w.hhId)),C:S.c.filter(c=>ids.has(c.hhId)),H:hhs};}
+function people(hhs){if(hhs.length>S.hh.length/2){const ids=new Set(hhs.map(h=>h.id));return {W:S.w.filter(w=>ids.has(w.hhId)),C:S.c.filter(c=>ids.has(c.hhId)),H:hhs};}
+  const ids=hhs.map(h=>h.id);return {W:grpAll("w","hhId",ids),C:grpAll("c","hhId",ids),H:hhs};} // a small share of the households: through the index
 
 /* ---------- indicators and model ---------- */
-function coverage(P){ // measured coverage for each modelled intervention: {id:[num,den]}
+// Coverage of the same set of households is worked out once in each drawing of the screen (the model asks for it several times).
+function coverage(P){const V=vix(),M=V.memo||(V.memo=new Map()),hit=M.get(P.H);if(hit&&hit.c===P.C.length&&hit.w===P.W.length)return hit.o;const o=coverage0(P);M.set(P.H,{c:P.C.length,w:P.W.length,o});return o;}
+function coverage0(P){ // measured coverage for each modelled intervention: {id:[num,den]}
   const {W,C,H}=P,o={},births=C.filter(c=>c.place);
   const share=(arr,f)=>[arr.filter(f).length,arr.length];
   o.sba=share(births,c=>c.sba);o.fac=share(births,c=>c.place==="f");o.warm=share(births,c=>c.warm);o.chx=share(births,c=>c.chx);
   const sm=births.filter(c=>c.small);o.kmc=share(sm.filter(c=>last(c.id,"n_kmc")!==undefined),c=>last(c.id,"n_kmc")===1);
   o.td=share(births.filter(c=>c.mTd!==undefined),c=>c.mTd>=2);
-  const cid=new Set(C.map(c=>c.id)),V=S.v.filter(v=>cid.has(v.subj));
+  const cid=new Set(C.map(c=>c.id)),V=C.length>S.c.length/2?S.v.filter(v=>cid.has(v.subj)):grpAll("v","subj",C.map(c=>c.id));
   const ans=(q,f)=>{const a=V.filter(v=>v.a[q]!==undefined&&(!f||f(v)));return [a.filter(v=>v.a[q]===1).length,a.length];};
   o.ebf_d=o.ebf_p=ans("n_ebf");o.ors=ans("c_ors");o.zinc=ans("c_zinc");o.pneu=ans("c_pneu");
   const lastYN=(arr,q)=>{const a=arr.filter(c=>last(c.id,q)!==undefined);return [a.filter(c=>last(c.id,q)===1).length,a.length];};
@@ -696,7 +713,7 @@ function renderBar(){
   if(g){$("#who").textContent="";$("#nav").innerHTML="";return;}
   $("#nav").innerHTML=tabs.map(x=>'<button class="tab'+(UI.view===x[0]?" on":"")+'" data-go="'+x[0]+'">'+esc(t(x[1]))+"</button>").join("");
 }
-function render(){
+function render(){if(VIX)VIX.memo=null;
   renderBar();const s=S.sess;
   if(gated()){const v=!S.mode?(["login","setup"].includes(UI.view)?UI.view:"welcome"):!live()?"login":"lock";
     $("#app").innerHTML={welcome:vWelcome,login:vLogin,setup:vSetup,lock:vLock}[v]();return;}
@@ -990,10 +1007,10 @@ const dhisDe=id=>{const c=dhisCfg(),i=DHIS2_IND.find(x=>x[0]===id);return (c.de[
 const dhisOu=w=>(dhisCfg().ou[w.id]||"").trim()||"CBIO_CG"+(w.cg||"");
 function dhis2Rows(month,chws){ // -> [{ou,cg,de,id,label,g,value}] merged by organisation unit and data element
   const [y,m]=month.split("-").map(Number),R={a:iso(new Date(y,m-1,1)),b:iso(new Date(y,m,0))},out=new Map();
-  for(const w of chws){const team=S.staff.filter(x=>x.chwId===w.id).map(x=>x.id).concat(w.id),hhs=S.hh.filter(h=>team.includes(h.chvId)),P=people(hhs);
+  for(const w of chws){const team=grp("staff","chwId",w.id).map(x=>x.id).concat(w.id),hhs=grpAll("hh","chvId",team),P=people(hhs);
     const hid=new Set(hhs.map(h=>h.id)),ids=new Set(P.C.map(c=>c.id).concat(P.W.map(x=>x.id)));
-    const x={R,W:P.W,C:P.C,V:S.v.filter(v=>ids.has(v.subj)&&inR(v.date,R)),B:P.C.filter(c=>c.place&&inR(c.dob,R)),RF:S.r.filter(r=>ids.has(r.subj)&&inR(r.date,R)),
-      D:S.d.filter(d=>ids.has(d.subj)&&inR(d.date,R)),CEN:S.cen.filter(c=>hid.has(c.hhId)&&inR(c.date,R))};
+    const x={R,W:P.W,C:P.C,V:grpAll("v","subj",ids).filter(v=>inR(v.date,R)),B:P.C.filter(c=>c.place&&inR(c.dob,R)),RF:grpAll("r","subj",ids).filter(r=>inR(r.date,R)),
+      D:grpAll("d","subj",ids).filter(d=>inR(d.date,R)),CEN:grpAll("cen","hhId",hid).filter(c=>inR(c.date,R))};
     const ou=dhisOu(w);
     for(const i of DHIS2_IND){const de=dhisDe(i[0]),k=ou+"|"+de,v=i[4](x),o=out.get(k);
       if(o){o.value+=v;if(!o.cg.includes(w.cg))o.cg.push(w.cg);}else out.set(k,{ou,cg:[w.cg],de,id:i[0],label:i[3],g:i[2],value:v});}}
@@ -1191,7 +1208,7 @@ const QIV={
   ["g42","End","Did the facilitator finish the session within the allotted time?"]]}};
 const qItems=(kind,role)=>QIV[kind].items.filter(i=>!i[3]||i[3]===role),qTarget=role=>role==="chv"?70:80; // scores below the target are flagged
 function qScore(a){let yes=0,used=0;for(const k in a){if(a[k]===1){yes++;used++;}else if(a[k]===0)used++;}return {yes,used,score:used?Math.round(100*yes/used):null};}
-const qOf=(wid,R)=>S.q.filter(q=>q.wid===wid&&q.score!==null&&(!R||q.date<=R.b)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+const qOf=(wid,R)=>grp("q","wid",wid).filter(q=>q.score!==null&&(!R||q.date<=R.b)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
 const qChip=(sc,role)=>sc===null||sc===undefined?'<span class="muted">–</span>':'<span class="chip '+(sc<qTarget(role)?"bad":"good")+'">'+sc+"%</span>";
 function qStat(w,R){ // judged on the checklist (home visit or group session) with the lower latest score; change is measured within that checklist
   const L=qOf(w.id,R),n=L.length,lk=k=>{const x=L.filter(q=>q.kind===k);return x.length?x[x.length-1]:null;},hm=lk("home"),gr=lk("group"),weak=!hm?gr:!gr?hm:(gr.score<hm.score?gr:hm);
@@ -1209,7 +1226,7 @@ const qCycle=role=>role==="chv"?183:91,QFU=28;
 const qHash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;};
 function qPlan(){const s=S.sess,T=s.role==="chw"?S.staff.filter(x=>x.chwId===s.id):s.role==="sup"?S.staff.filter(x=>x.role==="chw"):[];if(!T.length)return null;
   const role=T[0].role,cyc=qCycle(role),tg=qTarget(role),P=[];
-  for(const w of T)for(const kind of ["home","group"]){const L=S.q.filter(q=>q.wid===w.id&&q.kind===kind&&q.score!==null&&q.date<=TODAY).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0),lq=L.length?L[L.length-1]:null,last=lq?lq.date:null,low=!!lq&&lq.score<tg;
+  for(const w of T)for(const kind of ["home","group"]){const L=grp("q","wid",w.id).filter(q=>q.kind===kind&&q.score!==null&&q.date<=TODAY).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0),lq=L.length?L[L.length-1]:null,last=lq?lq.date:null,low=!!lq&&lq.score<tg;
     P.push({w,kind,last,score:lq?lq.score:null,low,fu:low&&diff(TODAY,last)>=QFU,due:!last||diff(TODAY,last)>cyc,next:last?addD(last,low?QFU:cyc):null,h:qHash((s.id||"")+w.id+kind)});}
   // routine order: never observed first, in an arbitrary order that differs between observers but does not change from day to day; then the longest since the last QIVC of that kind
   P.sort((a,b)=>(a.last||"")<(b.last||"")?-1:(a.last||"")>(b.last||"")?1:a.h-b.h);
@@ -1273,9 +1290,9 @@ function qSave(){stash();const F=UI.f,K=F.keep||{},w=qCan().find(x=>x.id===F.wid
 // Report section: scores by area, the steps most often not done, and the workers who need the most support.
 function repQ(R,chws,IG){const pc=(n,d)=>d?Math.round(100*n/d)+"%":"–",inP=q=>q.score!==null&&inR(q.date,R),avg=a=>a.length?Math.round(a.reduce((m,x)=>m+x,0)/a.length):null,team=[],nm=(w,i)=>IG?(w.role==="chw"?"CHW":"Volunteer "+i)+" · Care Group "+w.cg:qWho(w)+" · Care Group "+w.cg;
   const rows=[];chws.forEach(c=>{const vs=S.staff.filter(v=>v.chwId===c.id);team.push([c,0]);vs.forEach((v,i)=>team.push([v,i+1]));
-    const cq=S.q.filter(q=>q.wid===c.id&&inP(q)),vm=vs.map(v=>avg(S.q.filter(q=>q.wid===v.id&&inP(q)).map(q=>q.score))).filter(x=>x!==null),ca=avg(cq.map(q=>q.score)),va=avg(vm);
+    const cq=grp("q","wid",c.id).filter(inP),vm=vs.map(v=>avg(grp("q","wid",v.id).filter(inP).map(q=>q.score))).filter(x=>x!==null),ca=avg(cq.map(q=>q.score)),va=avg(vm);
     rows.push(["Care Group "+c.cg+(IG?"":" · "+c.name),cq.length,ca===null?"–":ca+"%",vm.length+" / "+vs.length,va===null?"–":va+"%",vm.filter(x=>x<qTarget("chv")).length]);
-    if(REP.area)vs.forEach((v,i)=>{const q=S.q.filter(x=>x.wid===v.id&&inP(x)),m=avg(q.map(x=>x.score));rows.push(["   "+(IG?"Volunteer "+(i+1):"Volunteer · "+v.name),q.length,"",q.length?"1 / 1":"0 / 1",m===null?"–":m+"%",m!==null&&m<qTarget("chv")?1:0]);});});
+    if(REP.area)vs.forEach((v,i)=>{const q=grp("q","wid",v.id).filter(inP),m=avg(q.map(x=>x.score));rows.push(["   "+(IG?"Volunteer "+(i+1):"Volunteer · "+v.name),q.length,"",q.length?"1 / 1":"0 / 1",m===null?"–":m+"%",m!==null&&m<qTarget("chv")?1:0]);});});
   let h='<h2 class="rep">5. Quality of work (QIVC)</h2><div class="card"><h3>Scores in the period</h3>'+tbl("qivc","QIVC scores in the period",["Area","QIVCs of the CHW","CHW mean score","Volunteers observed","Volunteers' mean score","Volunteers below "+qTarget("chv")+"%"],rows,{num:[1,2,3,4,5]})+
     '<p class="small muted">A QIVC (Quality Improvement and Verification Checklist) is filled out by a supervisor who observes a home visit or a group session. The score is the share of steps done among those that applied. Targets: '+qTarget("chw")+"% for CHWs and "+qTarget("chv")+"% for volunteers.</p></div>";
   const ids=new Set(team.map(x=>x[0].id)),P=S.q.filter(q=>ids.has(q.wid)&&inP(q)),steps=[];
@@ -1488,9 +1505,10 @@ function kpcStat(L,q,g){let n=0,d=0;for(const k of L){const G=g==="h"?k.h:k[g];i
     if(!(q in A))continue;d++;if(A[q]===1)n++;}return [n,d];}
 // The same indicators from home-visit records in a period (children under 24 months only, because home visits stop at 24 months).
 function kpcHome(P,R,asOf){const {C}=P,cid=new Set(C.map(c=>c.id)),V=S.v.filter(v=>cid.has(v.subj)&&inR(v.date,R)),B=C.filter(c=>c.place&&inR(c.dob,R)),o={};
-  const va=(q,f)=>{const A=V.filter(v=>v.a[q]!==undefined);return [A.filter(v=>f?f(v.a[q]):v.a[q]===1).length,A.length];},sh=(A,f)=>[A.filter(f).length,A.length];
+  const KF={c_mdd:x=>x>=5,c_muac:x=>x<12.5},TL={};for(const v of V)for(const q in v.a){const x=v.a[q];if(x===undefined)continue;const t=TL[q]||(TL[q]=[0,0]);t[1]++;if(KF[q]?KF[q](x):x===1)t[0]++;}
+  const va=q=>TL[q]||[0,0],sh=(A,f)=>[A.filter(f).length,A.length];
   o.anc4=sh(B.filter(c=>c.mAnc!==undefined),c=>c.mAnc>=4);o.td=sh(B.filter(c=>c.mTd!==undefined),c=>c.mTd>=2);o.fac=sh(B,c=>c.place==="f");o.sba=sh(B,c=>c.sba);o.eibf=sh(B,c=>c.eibf);
-  o.ebf=va("n_ebf");o.mdd=va("c_mdd",x=>x>=5);o.vita=va("c_vita");o.itn=va("n_itn");o.ors=va("c_ors");o.zinc=va("c_zinc");o.pneu=va("c_pneu");o.mal=va("c_mal");o.fp=va("c_fp");o.hw=va("hh_hw");o.water=va("hh_water");o.feces=va("hh_feces");o.muac=va("c_muac",x=>x<12.5);
+  o.ebf=va("n_ebf");o.mdd=va("c_mdd");o.vita=va("c_vita");o.itn=va("n_itn");o.ors=va("c_ors");o.zinc=va("c_zinc");o.pneu=va("c_pneu");o.mal=va("c_mal");o.fp=va("c_fp");o.hw=va("hh_hw");o.water=va("hh_water");o.feces=va("hh_feces");o.muac=va("c_muac");
   const Y=C.filter(c=>{const a=diff(asOf,c.dob);return a>=365&&a<730&&!c.death&&cardSeen(c);});o.penta1=sh(Y,c=>(c.vax||{}).PENTA1);o.penta3=sh(Y,c=>(c.vax||{}).PENTA3);o.mr1=sh(Y,c=>(c.vax||{}).MR1);
   return o;}
 function repKpc(P0,IG){const P=people(S.hh.filter(h=>(by("staff",h.chvId)||{}).role==="chv")),pc=x=>Math.round(100*x)+"%",all=S.k.filter(k=>k.st==="done"),rounds=[...new Set(all.map(k=>k.r))].sort((x,y)=>x==="base"?-1:y==="base"?1:x<y?-1:1);
@@ -1553,7 +1571,7 @@ function vSet(){
     (adm2?'<p class="small muted">Saved as you type, with the programme\'s other settings.</p>':'<p class="small muted">Only the administrator can change these.</p>')+"</div>";}
   if(["admin","sup"].includes(S.sess.role))h+=setKpc();
   if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included)</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
-  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.22. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
+  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.23. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
   return h;}
 
 /* >>> src/geo (do not edit here; edit src/geo_core.js, src/geo_mch.js and src/pages.js, then run build.py) >>> */

@@ -2,7 +2,7 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.22.** This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
+**Status: pilot build 0.23.** This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
 
 ## What it does
 
@@ -14,6 +14,13 @@ A maternal and child health home visit register for Community Health Workers (CH
 - Modelled lives saved and DALYs averted (Lives Saved Tool method, simplified), measured mortality, coverage indicators
 - Administrator Reports page: programme summary (lives saved and DALYs averted to date), coverage for a chosen period beside the previous period and the baseline, mortality, worker activity, and action lists; each table downloads as a CSV file and the page prints or saves as a PDF
 - English and Swahili; works offline once opened
+
+## Changes in build 0.23
+
+- **Faster reports for large programmes.** Report calculations now look records up through indexes and work out coverage once for each drawing of the screen. Every report, register and overview gives the same figures as build 0.22 (76 screens compared across the example roles). With an example of 20,654 households and 403,179 visits on a test machine: Reports page about 1.3 seconds (was about 10), Overview about 0.7 seconds (was about 7).
+- **Several records saved in one action are written to the device once**, and a large download from the server merges quickly and continues until it is complete.
+- **Known limit:** each save still rewrites all records held on the device. For a CHW or volunteer this is small. For an Administrator holding 20,654 households it takes about 3 seconds for each change she saves.
+- No server change.
 
 ## Changes in build 0.22
 
