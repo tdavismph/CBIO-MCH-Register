@@ -76,6 +76,8 @@ create table if not exists public.cbio_programmes (
 alter table public.cbio_workers add column if not exists prog text;   -- programme; empty for the country administrator, who sees every programme
 alter table public.cbio_records add column if not exists prog text;   -- programme of the household's worker
 create index if not exists cbio_records_prog on public.cbio_records(prog);
+alter table public.cbio_workers add column if not exists sup_id text;   -- for a CHW: her supervisor (build 0.22). A supervisor with CHWs assigned receives only their records.
+alter table public.cbio_workers add column if not exists fac_id text;   -- for a CHW: the health facility account her families are referred to (build 0.22)
 alter table public.cbio_workers drop constraint if exists cbio_workers_role_check;
 alter table public.cbio_workers add constraint cbio_workers_role_check check (role in ('admin','chw','chv','sup','fac','enum'));
 -- sup = supervisor, who fills out QIVCs and may close referrals; fac = health facility staff, who record what happened to a referral (build 0.10);
@@ -102,9 +104,20 @@ end $$;
 
 create or replace function public.cbio_worker_json(w public.cbio_workers, with_code boolean)
 returns jsonb language sql immutable as $$
-  select jsonb_build_object('id', w.id, 'role', w.role, 'name', w.name, 'village', w.village, 'chwId', w.chw_id, 'cg', w.cg, 'prog', w.prog)
+  select jsonb_build_object('id', w.id, 'role', w.role, 'name', w.name, 'village', w.village, 'chwId', w.chw_id, 'cg', w.cg, 'prog', w.prog, 'supId', w.sup_id, 'facId', w.fac_id)
          || case when with_code then jsonb_build_object('code', w.code) else '{}'::jsonb end
 $$;
+
+-- The CHWs linked to a supervisor or to a health facility account, and whether any are (build 0.22).
+create or replace function public.cbio_my_chws(me public.cbio_workers)
+returns setof text language sql stable security definer set search_path = public as $$
+  select w.id from public.cbio_workers w where w.role = 'chw' and w.active and ((me.role = 'sup' and w.sup_id = me.id) or (me.role = 'fac' and w.fac_id = me.id))
+$$;
+create or replace function public.cbio_scoped(me public.cbio_workers)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.cbio_my_chws(me))
+$$;
+revoke all on function public.cbio_my_chws(public.cbio_workers), public.cbio_scoped(public.cbio_workers) from public, anon, authenticated;
 
 -- Sign in. Five wrong PINs lock the account for 15 minutes.
 create or replace function public.cbio_login(p_code text, p_pin text)
@@ -155,10 +168,14 @@ begin
   return coalesce((select jsonb_agg(public.cbio_worker_json(w, me.role = 'admin') order by w.cg, w.role desc, w.name)
     from public.cbio_workers w
    where w.active and w.role <> 'admin'
-     and ((me.role in ('admin','sup','fac') and (me.prog is null or w.prog is not distinct from me.prog)) or w.id = me.id or w.chw_id = me.id or w.id = me.chw_id)), '[]'::jsonb);
+     and ((me.role = 'admin' and (me.prog is null or w.prog is not distinct from me.prog))
+          or (me.role in ('sup','fac') and (me.prog is null or w.prog is not distinct from me.prog)
+              and (not public.cbio_scoped(me) or w.id in (select public.cbio_my_chws(me)) or w.chw_id in (select public.cbio_my_chws(me))))
+          or w.id = me.id or w.chw_id = me.id or w.id = me.chw_id)), '[]'::jsonb);
 end $$;
 
 -- Administrator: add or change a worker. p_pin sets a new PIN; leave it empty to keep the old one.
+-- For a CHW, "supId" and "facId" set her supervisor and her health facility account ("" removes the link).
 create or replace function public.cbio_save_worker(p_token text, p_worker jsonb, p_pin text)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare me public.cbio_workers; w public.cbio_workers; v_id text; v_role text; v_chw text; v_cg int; v_prog text;
@@ -183,6 +200,17 @@ begin
       if not found then return jsonb_build_object('ok', false, 'error', 'no_such_chw'); end if;
       update public.cbio_workers set chw_id = p_worker->>'chwId', cg = v_cg where id = v_id returning * into w;
       update public.cbio_records set chw = w.chw_id, seq = nextval('public.cbio_seq') where cgv = v_id;
+    end if;
+    if w.role = 'chw' and (p_worker ? 'supId' or p_worker ? 'facId') then
+      if (p_worker ? 'supId' and coalesce(p_worker->>'supId', '') <> '' and not exists (select 1 from public.cbio_workers s where s.id = p_worker->>'supId' and s.role = 'sup' and s.prog is not distinct from w.prog))
+         or (p_worker ? 'facId' and coalesce(p_worker->>'facId', '') <> '' and not exists (select 1 from public.cbio_workers s where s.id = p_worker->>'facId' and s.role = 'fac' and s.prog is not distinct from w.prog))
+        then return jsonb_build_object('ok', false, 'error', 'no_such_worker'); end if;
+      update public.cbio_workers set
+        sup_id = case when p_worker ? 'supId' then nullif(p_worker->>'supId', '') else sup_id end,
+        fac_id = case when p_worker ? 'facId' then nullif(p_worker->>'facId', '') else fac_id end
+      where id = v_id returning * into w;
+      -- her records are sent again, so that a newly linked supervisor or facility receives the earlier ones
+      update public.cbio_records set seq = nextval('public.cbio_seq') where chw = v_id or cgv = v_id;
     end if;
     if coalesce(p_pin, '') <> '' then delete from public.cbio_sessions where worker_id = v_id; end if;
     return jsonb_build_object('ok', true, 'worker', public.cbio_worker_json(w, true));
@@ -272,7 +300,11 @@ begin
            where t.seq > p_since
              and ((me.role = 'admin' and (me.prog is null or t.prog is not distinct from me.prog)) or (me.role = 'chw' and t.chw = me.id) or (me.role = 'chv' and t.cgv = me.id)
                   or (me.role = 'enum' and t.cgv = me.id)
-                  or (me.role in ('sup', 'fac') and (me.prog is null or t.prog is not distinct from me.prog)))   -- a supervisor and facility staff read the programme's records; they write only QIVCs (supervisor) and referrals
+                  -- a supervisor and facility staff read the programme's records, or only those of the CHWs linked to them when any are (build 0.22);
+                  -- KPC interviews always reach supervisors, because that report is for the whole programme. They write only QIVCs (supervisor) and referrals.
+                  or (me.role in ('sup', 'fac') and (me.prog is null or t.prog is not distinct from me.prog)
+                      and (not public.cbio_scoped(me) or (me.role = 'sup' and t.ty = 'k')
+                           or t.chw in (select public.cbio_my_chws(me)) or t.cgv in (select public.cbio_my_chws(me)))))
            order by t.seq limit 1000) q;
   return out_;
 end $$;

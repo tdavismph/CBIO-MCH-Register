@@ -2,7 +2,7 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.21.** This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
+**Status: pilot build 0.22.** This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
 
 ## What it does
 
@@ -14,6 +14,12 @@ A maternal and child health home visit register for Community Health Workers (CH
 - Modelled lives saved and DALYs averted (Lives Saved Tool method, simplified), measured mortality, coverage indicators
 - Administrator Reports page: programme summary (lives saved and DALYs averted to date), coverage for a chosen period beside the previous period and the baseline, mortality, worker activity, and action lists; each table downloads as a CSV file and the page prints or saves as a PDF
 - English and Swahili; works offline once opened
+
+## Changes in build 0.22
+
+- **Supervisors and health facilities can be limited to their own CHWs.** On the Workers page the administrator links each CHW to her Supervisor and to her health facility account. A Supervisor or facility with CHWs linked receives only the records of those CHWs and their volunteers, and lists only those workers. One with no CHWs linked receives the whole programme, as before. When a link changes, the newly linked Supervisor or facility receives the CHW's earlier records at the next sync, and a computer that is now limited drops the records of the other CHWs. KPC interviews still reach every Supervisor, because that report is for the whole programme.
+- **Server:** run `server/setup.sql` again. Until then the links cannot be saved.
+- **Measured size limit for the Administrator.** With an example of 20,654 households and 403,179 visits (26 months of records) on a test machine: 133 MB of records, about 300 MB of browser memory, about 10 seconds to draw the Reports page and 7 seconds for the Overview. Drawing a KPC sample took under 1 second.
 
 ## Changes in build 0.21
 
