@@ -629,12 +629,22 @@ function demoOne(sp){
     if(st==="refused")r.closed={d:addD(dt,3)>TODAY?TODAY:addD(dt,3),by:"s_chw0"+X,note:"The father decided against going"};
     if(st==="elsewhere")r.closed={d:addD(dt,4)>TODAY?TODAY:addD(dt,4),by:"s_chw0"+X,note:"",fac:"Private clinic in the market"};
     S.r.push(D(r));}
+  // Earlier referrals, all finished, spread over the two years since the census, so that reports for long periods have referrals in every quarter.
+  {const DX=[["Pneumonia","Amoxicillin 5 days"],["Malaria","Artemether-lumefantrine 3 days"],["Diarrhoea with some dehydration","ORS and zinc"],["Severe acute malnutrition","Admitted to the outpatient feeding programme"],["Neonatal sepsis","Admitted; antibiotics by injection"]],chwOf=c=>{const v=by("staff",(by("hh",c.hhId)||{}).chvId)||{};return v.chwId||"s_chw0"+X;};
+   for(let i=1,m=0;i<cs.length;i+=3,m++){const c=cs[i],first=later(addD(c.dob,2),c.reg),span=diff(addD(TODAY,-30),first);if(span<0||(m*37)%700>=span)continue;   // any day from the child's enrolment to a month ago; a child followed for longer is more likely to have been referred
+    const dt=addD(TODAY,-(30+(m*67)%(span+1)));
+    const k=m%10,st=k===3?"refused":k===7?"elsewhere":"done",who=chwOf(c),dx=DX[m%5],r={id:"r_h"+m+X,subj:c.id,kind:"c",hhId:c.hhId,date:dt,reason:RS[m%5],by:who,st,dx:st==="done"?dx[0]:"",tx:st==="done"?dx[1]:"",fu:st==="done"?addD(dt,2):""};
+    if(st==="done"){r.arr=addD(dt,m%3?0:1);r.fuDone=1;}
+    if(st!=="done"||m%4===1)r.fl=[{d:addD(dt,1),by:who,st:0,why:[[0,1],[3],[2,0],[4],[5,1]][m%5],act:[0,3,2,1][m%4],note:""}];
+    if(st==="refused")r.closed={d:addD(dt,5),by:who,note:"The family decided against going"};
+    if(st==="elsewhere")r.closed={d:addD(dt,4),by:who,note:"",fac:"Private clinic in the market"};
+    S.r.push(D(r));}}
   function visit(kind,p,slot,date,byId,role,a){S.v.push(D({id:"v_"+p.id+slot+date.replace(/-/g,"")+role[2],subj:p.id,kind,hhId:p.hhId,slot,date,by:byId,role,a}));}
   // QIVCs: each CHW observes her volunteers; the supervisor observes the CHWs. Generated with its own random sequence.
   const Q=rng(sp.seed+101),sup=D({id:"s_sup"+X,role:"sup",prog:sp.id,name:sp.sup});S.staff.push(D({id:"s_fac"+X,role:"fac",prog:sp.id,name:sp.fac}));
-  for(const w of S.staff.filter(x=>x.role==="chw"||x.role==="chv")){if(w.cg===sp.n)continue;const base=(w.role==="chw"?.66:.6)+Q()*.3,gain=Q()<.22?-.03+Q()*.03:.03+Q()*.06,n=2+Math.floor(Q()*3),ob=w.role==="chv"?by("staff",w.chwId):sup;
-    for(let i=0;i<n;i++){const kind=i%2?"group":"home",pp=clamp(base+gain*i,.3,.98),a={},r={};for(const it of qItems(kind,w.role))a[it[0]]=Q()<.06?2:(Q()<(it[0]==="h28"||it[0]==="g28"||it[0]==="g41"?pp-.25:pp)?1:0);
-      QIV[kind].ratings.forEach(x=>r[x[0]]=clamp(Math.round(pp*10+Q()*2-1),1,10));const sc=qScore(a),da=(n-1-i)*75+10+Math.floor(Q()*25);
+  for(const w of S.staff.filter(x=>x.role==="chw"||x.role==="chv")){if(w.cg===sp.n)continue;const base=(w.role==="chw"?.66:.6)+Q()*.3,gain=Q()<.22?-.03+Q()*.03:.03+Q()*.06,chw=w.role==="chw",n=(chw?12:6)+Math.floor(Q()*5),gap=chw?45:75,ob=w.role==="chv"?by("staff",w.chwId):sup;   // observed since the first months of the programme
+    for(let i=0;i<n;i++){const kind=i%2?"group":"home",pp=clamp(base+gain*2.2*i/(n-1),.3,.98),a={},r={};for(const it of qItems(kind,w.role))a[it[0]]=Q()<.06?2:(Q()<(it[0]==="h28"||it[0]==="g28"||it[0]==="g41"?pp-.25:pp)?1:0);
+      QIV[kind].ratings.forEach(x=>r[x[0]]=clamp(Math.round(pp*10+Q()*2-1),1,10));const sc=qScore(a),da=(n-1-i)*gap+10+Math.floor(Q()*25);
       S.q.push(D({id:"q_"+w.id+"_"+i,wid:w.id,wrole:w.role,kind,date:addD(TODAY,-da),by:ob.id,byName:ob.name,a,r,notes:"",yes:sc.yes,used:sc.used,score:sc.score}));}}
   S.staff.push(sup);
   if(sp.id==="ke"){ // a census pair with a few households not yet given to a volunteer, so that the census screens can be tried
@@ -1360,7 +1370,7 @@ function vSet(){
     '<h3>Data elements</h3><div class="tblwrap"><table><tr><th>Indicator</th><th>DHIS2 data element</th></tr>'+DHIS2_IND.map(i=>"<tr><td>"+esc(i[3])+"</td><td>"+inp("de|"+i[0],c.de[i[0]],i[1])+"</td></tr>").join("")+"</table></div>"+
     (adm2?'<p class="small muted">Saved as you type, with the programme\'s other settings.</p>':'<p class="small muted">Only the administrator can change these.</p>')+"</div>";}
   if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included)</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
-  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.17. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
+  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.18. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
   return h;}
 
 /* >>> src/geo (do not edit here; edit src/geo_core.js, src/geo_mch.js and src/pages.js, then run build.py) >>> */
