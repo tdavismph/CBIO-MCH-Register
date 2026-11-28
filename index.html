@@ -569,7 +569,8 @@ function demo(){ // one set of example records for each programme
 }
 const EXLM=[["Brown iron-sheet house","House with a green door","Mud-walled house","Brick house with a blue gate","House behind the banana grove","House with a water tank","Timber house","House beside the tea plot"],[" below the primary school"," near the tea buying centre"," on the path to the river"," behind the church"," next to the posho mill"," above the road"," near the borehole"," past the market stalls"]];
 function demoOne(sp){
-  const R=rng(sp.seed),ch=p=>R()<p?1:0,pick=a=>a[Math.floor(R()*a.length)],X=sp.x,pr=(k,d)=>sp.p[k]??d;
+  const R0=rng(sp.seed),RH=rng(sp.seed+303);let R=R0;   // RH draws the volunteers' earlier visits, so that adding them leaves every other example record as it was
+  const ch=p=>R()<p?1:0,pick=a=>a[Math.floor(R()*a.length)],X=sp.x,pr=(k,d)=>sp.p[k]??d;
   const {fn,ln,bn,vil}=sp;
   const D=o=>Object.assign(o,{demo:true,u:1});
   const W0=addD(TODAY,-182),later=(x,y)=>x>y?x:y;let k=0;const QG=rng(sp.seed+77);
@@ -590,6 +591,7 @@ function demoOne(sp){
           if(slot==="P1")Object.assign(a,{p_hiv:ch(.95),p_muac:22+Math.round(R()*80)/10,hh_hw:ch(.7),hh_water:ch(.75),hh_lat:ch(.9)});
           else{a.p_plan=[0,1,2,3].filter(()=>R()<.7);if(role==="chw"){a.p_sys=105+Math.floor(R()*40);a.p_dia=65+Math.floor(R()*26);}}
           visit("w",w,slot,dt,who(role),role,a);};
+        R=RH;for(let dt=w.reg;dt<W0;dt=addD(dt,14))if(R()<pr("cgv",.88))pa(stageAt("w",w,dt),dt,"chv");R=R0;   // two-weekly visits before the last six months
         for(let dt=later(w.reg,W0);diff(TODAY,dt)>4;dt=addD(dt,14))if(R()<pr("cgv",.88))pa(stageAt("w",w,dt),dt,"chv");
         pa("P1",w.reg,"chw");if(diff(TODAY,addD(edd,-42))>12&&R()<.8)pa("P2",addD(edd,-40),"chw");
       }else{
@@ -611,6 +613,7 @@ function demoOne(sp){
             else if(q.id==="n_cord")a.n_cord=c.chx?0:1+ch(.3);else if(q.ty==="yn"){if(q.cond&&!q.cond(a,c))continue;a[q.id]=ch(q.id==="n_ebf"?(c.ebfT?pr("n_ebf",.985):.25):pr(q.id,{hh_lat:.9,hh_feces:.66,hh_water:.78,n_itn:.82,c_ors:.85,c_zinc:.7,c_pneu:.9,hh_hw:.74,c_fp:.6,c_vita:.82}[q.id]||.8));}}
           if(role==="chw"&&slot==="N1"){a.n_wt=c.bw||2600+Math.floor(R()*1200);a.n_temp=Math.round((36.3+R()*.9)*10)/10;a.n_rr=38+Math.floor(R()*18);}
           visit("c",c,slot,dt,who(role),role,a);};
+        R=RH;for(let dt=c.reg;dt<W0&&(!dd||dt<dd);dt=addD(dt,14))if(R()<pr("cgv",.88))mk(stageAt("c",c,dt),dt,"chv");R=R0;   // two-weekly visits before the last six months
         for(let dt=later(c.reg,W0);diff(TODAY,dt)>4&&(!dd||dt<dd);dt=addD(dt,14))if(R()<pr("cgv",.88))mk(stageAt("c",c,dt),dt,"chv");
         for(const sl of S.cfg.slots){if(sl[1]!=="dob")continue;const due=addD(dob,sl[2]);if(due>TODAY||due<c.reg||(dd&&due>=dd)||R()>pr("chwv",.88)||(diff(TODAY,due)<14&&R()<.75))continue;mk(sl[0],addD(due,Math.min(Math.floor(R()*3),diff(TODAY,due))),"chw");}
       }
@@ -1370,7 +1373,7 @@ function vSet(){
     '<h3>Data elements</h3><div class="tblwrap"><table><tr><th>Indicator</th><th>DHIS2 data element</th></tr>'+DHIS2_IND.map(i=>"<tr><td>"+esc(i[3])+"</td><td>"+inp("de|"+i[0],c.de[i[0]],i[1])+"</td></tr>").join("")+"</table></div>"+
     (adm2?'<p class="small muted">Saved as you type, with the programme\'s other settings.</p>':'<p class="small muted">Only the administrator can change these.</p>')+"</div>";}
   if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included)</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
-  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.18. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
+  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.19. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
   return h;}
 
 /* >>> src/geo (do not edit here; edit src/geo_core.js, src/geo_mch.js and src/pages.js, then run build.py) >>> */
