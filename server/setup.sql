@@ -229,8 +229,8 @@ begin
       if r->>'ty' is distinct from 'r' then k := k + 1; continue; end if;
       select coalesce(w.chw_id, w.id) into v_chw from public.cbio_workers w where w.id = v_cgv;
       if v_chw is null then k := k + 1; continue; end if;
-    elsif me.role = 'enum' then   -- an enumerator pair: census households of its own, until the administrator gives them to a volunteer
-      if v_cgv is distinct from me.id or r->>'ty' not in ('hh','w','c','d','cen') then k := k + 1; continue; end if;
+    elsif me.role = 'enum' then   -- an enumerator pair: census households of its own, until the administrator gives them to a volunteer; k = KPC interview (build 0.20)
+      if v_cgv is distinct from me.id or r->>'ty' not in ('hh','w','c','d','cen','k') then k := k + 1; continue; end if;
       v_chw := null;
     elsif me.role = 'chv' then
       if v_cgv is distinct from me.id then k := k + 1; continue; end if;
@@ -243,7 +243,8 @@ begin
     end if;
     select w.prog into v_prog from public.cbio_workers w where w.id = v_cgv;
     if me.role in ('admin', 'sup', 'fac') and me.prog is not null and v_prog is distinct from me.prog then k := k + 1; continue; end if;
-    if coalesce(r->>'id', '') = '' or r->>'ty' not in ('hh','w','c','v','r','d','cen','q') then k := k + 1; continue; end if;
+    if coalesce(r->>'id', '') = '' or r->>'ty' not in ('hh','w','c','v','r','d','cen','q','k') then k := k + 1; continue; end if;
+    if r->>'ty' = 'k' and me.role not in ('enum', 'admin') then k := k + 1; continue; end if;   -- only Enumerators record KPC interviews (build 0.20)
     insert into public.cbio_records as t (id, ty, cgv, chw, prog, body, u, updated_by)
     values (r->>'id', r->>'ty', v_cgv, v_chw, v_prog, r->'body', coalesce((r->>'u')::bigint, 0), me.id)
     on conflict (id) do update

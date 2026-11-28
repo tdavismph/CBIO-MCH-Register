@@ -266,7 +266,7 @@ let PGD=null; // example mode: the records of each programme, {programme id:{hh:
 const curProg=()=>(S.progs||[]).find(p=>p.id===S.pid)||null;
 function setProg(pid){if(!PGD||!PGD[pid]||S.pid===pid)return;if(S.pid&&PGD[S.pid])PGD[S.pid].vix=VIX;for(const ty of TYPES)S[ty]=PGD[pid][ty];S.pid=pid;S.cfg=curProg().cfg;VIX=PGD[pid].vix||null;}
 function withProg(pid,fn){const old=S.pid;setProg(pid);try{return fn(curProg());}finally{if(old&&old!==pid)setProg(old);}}
-const TYPES=["hh","w","c","v","r","d","staff","cen","q"]; // q = QIVC (observation checklist of a worker)
+const TYPES=["hh","w","c","v","r","d","staff","cen","q","k"]; // q = QIVC (observation checklist of a worker)
 const DEMO=location.hash==="#demo"||location.hash==="#example";
 const CC=((()=>{try{return new URLSearchParams(location.search).get("c");}catch(e){return null;}})()||"ke").toLowerCase().replace(/[^a-z]/g,"")||"ke"; // country database in use // a link ending in #demo always opens the example data, with its own storage, and leaves a signed-in worker untouched
 const IDB={db:null,
@@ -303,7 +303,8 @@ const ERR={country_admin_only:"Only the country administrator can do this.",no_s
 const errText=c=>t(ERR[c]||"The server did not respond as expected.")+(ERR[c]?"":" ("+c+")");
 let LOCKED=false,authMsg="",syncMsg="",syncing=false,syncT=null;
 const live=()=>S.mode==="live"&&!!(S.auth&&S.auth.token);
-function scopeOf(ty,r){if(ty==="q")return r.wid; // a QIVC belongs with the worker observed
+function scopeOf(ty,r){if(ty==="q")return r.wid;if(ty==="k")return r.by; // a KPC interview stays with the Enumerators who made it: CHWs and volunteers never receive it
+  // a QIVC belongs with the worker observed
   const hhId=ty==="hh"?r.id:ty==="d"?((by("w",r.subj)||by("c",r.subj)||{}).hhId):r.hhId,h=ty==="hh"?r:by("hh",hhId);return h?h.chvId:null;} // the Care Group Volunteer who owns the household
 function wipe(){for(const ty of TYPES)S[ty]=[];VIX=null;if(PGD){PGD=null;S.pid=null;S.progs=null;S.cfg=clone(CFGS[SERVER.country]||DEFAULT_CFG);}}
 async function afterLogin(res,pin){
@@ -655,6 +656,14 @@ function demoOne(sp){
     ST.forEach((st,i)=>{const x=EXPOS[1920+2*i],y=EXPOS[1921+2*i],lm=EXLM[0][i%8]+EXLM[1][(i*3)%8],why=st==="cb"?WHY[cbn++%3]:null,name=pick(fn)+" "+pick(ln);
       const hh=D({id:"h_e"+i+X,chvId:en.id,village:"Raganga",head:st==="done"?name:(st==="cb"?CZCB[why]:st==="ref"?"Refused":"Vacant")+": "+lm.toLowerCase(),cen:Object.assign({st,d:i<9?y1:TODAY,by:en.id,gps:i===7?null:{lat:+(b[0]+y/1e5).toFixed(5),lon:+(b[1]+x/1e5).toFixed(5),acc:[6,9,14,31][i%4],t:0},lm,tries:1},why?{why,cbTime:["Saturday morning","Evening","After church on Sunday"][i%3]}:{})});S.hh.push(hh);
       if(st==="done"&&i%3!==1){const dob=addD(TODAY,-(20+i*37)),m=D({id:"w_e"+i+X,hhId:hh.id,name,preg:false,reg:hh.cen.d,del:dob});S.w.push(m);S.c.push(D({id:"c_e"+i+X,hhId:hh.id,mId:m.id,name:pick(bn),sex:i%2?"m":"f",dob,reg:hh.cen.d,vax:{}}));}});}
+  {const RK=rng(sp.seed+909),en=S.staff.find(x=>x.role==="enum"),bl=id=>{const iv=S.cfg.iv.find(x=>x[0]===id);return iv?iv[6]:.5;},p=Object.assign({fac:.9,eibf:.7,mTd:.82,vaxE:.97,vaxL:.86,n_ebf:.97,hh_feces:.5,hh_water:.86,n_itn:.74,c_ors:.72,c_zinc:.58,c_pneu:.8,hh_hw:.61,c_fp:.46,c_vita:.88},sp.p||{}),
+    PB={anc4:.6,td:bl("td"),fac:bl("fac"),sba:bl("sba"),eibf:.55,ebf:bl("ebf_d"),mdd:.25,card:.8,penta3:.85,mr1:bl("mr1"),vita:bl("vita"),deworm:.4,itn:bl("itn"),diar:.2,ors:bl("ors"),zinc:bl("zinc"),ari:.08,pneu:bl("pneu"),fever:.25,mal:.5,fp:.45,hw:bl("hw"),water:.6,feces:.35},
+    P1={anc4:.72,td:p.mTd,fac:p.fac,sba:p.fac*.98,eibf:p.eibf,ebf:p.n_ebf*.8,mdd:.42,card:.9,penta3:p.vaxE,mr1:p.vaxL,vita:p.c_vita,deworm:.7,itn:p.n_itn,diar:.13,ors:p.c_ors,zinc:p.c_zinc,ari:.06,pneu:p.c_pneu,fever:.2,mal:.7,fp:p.c_fp,hw:p.hh_hw*.78,water:p.hh_water,feces:p.hh_feces};
+    {VIX=null;const HV=kpcHome(people(S.hh),{a:addD(TODAY,-434),b:addD(TODAY,-70)},addD(TODAY,-70)),adj={ebf:.86,hw:.8,eibf:.9};for(const id in HV)if(HV[id][1]>=20)P1[id]=HV[id][0]/HV[id][1]*(adj[id]||1);VIX=null;} // the example's second round mostly agrees with home visits; three practices are reported more often at home visits
+    for(const [r,PP,d0] of [["base",PB,-790],["r1",P1,-70]])for(let i=0;i<400;i++){const g=i<200?"a":"b",age=g==="a"?Math.floor(RK()*730):730+Math.floor(RK()*1097),ans={},h={},A={};
+      for(const q of KPCQ){const pr=PP[q[0]]*(g==="b"&&r==="r1"&&["vita","deworm","itn"].includes(q[0])?.9:1),v=RK()<.005?null:RK()<pr?1:0;
+        if(q[2]==="h"){h[q[0]]=v;continue;}if(!q[2].includes(g)||age<q[3]||age>q[4]||(q[7]&&S.cfg.malaria===false))continue;if(q[5]&&ans[q[5]]!==1)continue;ans[q[0]]=v;}
+      S.k.push(D({id:"k_"+r+i+X,hhId:null,r,date:addD(TODAY,d0-Math.floor(RK()*30)),by:en?en.id:"",st:"done",[g]:{age,ans,muac:age>=183?+(11.6+RK()*4.2+(r==="r1"?.3:0)).toFixed(1):null},h}));}}
   exPlan(sp.seed);
 }
 
@@ -690,14 +699,14 @@ function render(){
   if(MAPUI.mode==="mapsel"&&s.role==="admin"){$("#app").innerHTML=vMapSel();return;}
   if(s.role==="sup"&&!["due","qivc","qform","qw","rep","set","refs","fu","cmap","pages"].includes(UI.view))UI.view="due";
   if(s.role==="fac"&&!["refs","counter","rep","set","cmap"].includes(UI.view))UI.view="refs";
-  if(s.role==="enum"&&!["czhome","czback","census","cmap","set"].includes(UI.view))UI.view="czhome";
-  if(s.role!=="enum"&&["czhome","czback"].includes(UI.view))UI.view="due";
+  if(s.role==="enum"&&!["czhome","czback","census","cmap","set","kpc"].includes(UI.view))UI.view="czhome";
+  if(s.role!=="enum"&&["czhome","czback","kpc"].includes(UI.view))UI.view="due";
   if(s.role!=="admin"&&UI.view==="ngs")UI.view="due";
   if(s.role==="chv"&&["qivc","qform","qw"].includes(UI.view))UI.view="due";
   if(s.role==="igha"&&!["igha","rep"].includes(UI.view))UI.view="igha";
   if(s.role==="admin"&&["due","dash","igha"].includes(UI.view))UI.view="admin";
   if(!["admin","igha","sup","fac"].includes(s.role)&&["admin","ind","model","staff","rep","igha"].includes(UI.view))UI.view="due";
-  const V={due:vDue,reg:vReg,person:vPerson,visit:vVisit,birth:vBirth,death:vDeath,refs:vRefs,counter:vCounter,fu:vFu,pages:vPages,counsel:vCounsel,cmap:vCMap,ngs:vNG,czhome:vCzHome,czback:vCzBack,dash:vDash,admin:vAdmin,ind:vInd,model:vModel,set:vSet,addhh:vAddHH,addp:vAddP,census:vCensus,staff:vStaff,rep:vRep,igha:vIgha,qivc:vQivc,qform:vQform,qw:vQw};
+  const V={due:vDue,reg:vReg,person:vPerson,visit:vVisit,birth:vBirth,death:vDeath,refs:vRefs,counter:vCounter,fu:vFu,pages:vPages,counsel:vCounsel,cmap:vCMap,ngs:vNG,czhome:vCzHome,czback:vCzBack,dash:vDash,admin:vAdmin,ind:vInd,model:vModel,set:vSet,addhh:vAddHH,addp:vAddP,census:vCensus,staff:vStaff,rep:vRep,igha:vIgha,qivc:vQivc,qform:vQform,qw:vQw,kpc:vKpc};
   const banner=S.mode==="example"?'<div class="note warn row"><span class="grow">'+esc(t("Example data. These are not real people."))+'</span><button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button></div>":"";
   $("#app").innerHTML=banner+(V[UI.view]||vDue)();
 }
@@ -829,7 +838,7 @@ function vCensus(){const F=UI.f;F.a=F.a||{};F.m=F.m||[];F.d=F.d||[];const me=by(
   if(!czFull(F))return h+'<div class="row"><button class="pri" data-act="savecensus">'+esc(t("Save"))+'</button><button data-go="'+(me.role==="enum"?"czhome":"reg")+'">'+esc(t("Cancel"))+'</button><span class="small muted" id="cenmsg"></span></div>';
   h+='<div class="card"><h2>'+(me.role==="enum"?"3. ":"")+"The household</h2>"+
     (cg.length?'<div class="q"><label class="t" for="f_cgv">'+esc(t("Care Group Volunteer for this household"))+'</label><select id="f_cgv">'+cg.map(x=>'<option value="'+x.id+'">'+esc(x.name+" · "+x.village)+"</option>").join("")+"</select></div>":"")+
-    fld("f_vil","Village","text",me.role==="chv"?me.village:"")+fld("f_head","Head of household")+fld("f_pop","People living in the household (all ages)","number")+fld("f_wra","Women aged 15 to 49","number")+ynF("far","More than 1 hour to reach the health facility")+"</div>";
+    fld("f_vil","Village","text",me.role==="chv"?me.village:"")+fld("f_head","Head of household")+fld("f_pop","People living in the household (all ages)","number")+fld("f_wra","Women aged 15 to 49","number")+ynF("far","More than 1 hour to reach the health facility")+(me.role==="enum"&&KPC().base?fld("f_k59","Children aged 24 to 59 months living in the household","number","",'min="0"'):"")+"</div>";
   h+='<div class="card"><h2>'+esc(t("Pregnant women and children under 24 months"))+"</h2>"+F.m.map((k,i)=>k==="w"?
       "<h3>"+esc(t("Pregnant"))+" "+(i+1)+"</h3>"+fld("f_m"+i+"_name","Name")+fld("f_m"+i+"_age","Age (years)","number")+fld("f_m"+i+"_edd","Expected date of delivery","date")+ynF("m"+i+"_first","First pregnancy")+ynF("m"+i+"_anc","Has started antenatal care")
      :"<h3>"+esc(t("Child"))+" "+(i+1)+"</h3>"+fld("f_m"+i+"_name","Name")+pickF("m"+i+"_sex","Sex",["Girl","Boy"])+fld("f_m"+i+"_dob","Date of birth","date","",'max="'+TODAY+'"')+fld("f_m"+i+"_mother","Mother's name")+ynF("m"+i+"_small","Born small or early")+ynF("m"+i+"_sick","Child is sick today")+ynF("m"+i+"_vax","Has received at least one vaccine")).join("")+
@@ -851,13 +860,16 @@ function saveCensus(){stash();const F=UI.f,a=F.a,me=by("staff",S.sess.id),head=v
   if(me.role==="chw"&&!val("f_cgv")){$("#cenmsg").textContent=t("Add a Care Group Volunteer first. Each household belongs to one.");return;}
   for(let i=0;i<F.m.length;i++){if(!val("f_m"+i+"_name")||(F.m[i]==="w"?!val("f_m"+i+"_edd"):(!val("f_m"+i+"_dob")||val("f_m"+i+"_dob")>TODAY||diff(TODAY,val("f_m"+i+"_dob"))>730))){$("#cenmsg").textContent=t("Each woman needs a name and due date. Each child needs a name and a birth date in the last 24 months.");return;}}
   const deaths=F.d.map((_,i)=>({sex:a["d"+i+"_sex"]===1?"m":"f",ageM:+val("f_d"+i+"_age")||0,days:val("f_d"+i+"_days")===""?null:+val("f_d"+i+"_days"),place:PLACES[a["d"+i+"_place"]??0],belief:val("f_d"+i+"_belief"),br:a["d"+i+"_br"]??2,di:a["d"+i+"_di"]??2,fe:a["d"+i+"_fe"]??2,cause:(a["d"+i+"_cause"]||[]).map(x=>RC[x])}));
+  if(en&&KPC().base&&val("f_k59")===""){$("#cenmsg").textContent="Enter the number of children aged 24 to 59 months (0 if none).";return;}
   const tg=czTarget(F.gps,me.role==="chw"?val("f_cgv"):me.id),h0=F.hid?by("hh",F.hid):null;
-  const hh=put("hh",Object.assign(h0||{id:uid("h")},{chvId:tg.chv,village:val("f_vil"),head,pop:+val("f_pop")||null,far:a.far===1?1:0,prevDeath:deaths.length?1:0},F.gps||lm||en?{cen:cen0("done")}:{},tg.ng?{ng:tg.ng}:{},tg.pend?{pend:tg.pend}:{}));
+  const kel=en&&KPC().base?{a:F.m.includes("c")?1:0,b:+val("f_k59")>0?1:0}:null,ksel=kel?kpcSelect(me.id,kel):null;
+  const hh=put("hh",Object.assign(h0||{id:uid("h")},{chvId:tg.chv,village:val("f_vil"),head,pop:+val("f_pop")||null,far:a.far===1?1:0,prevDeath:deaths.length?1:0},F.gps||lm||en?{cen:cen0("done")}:{},kel?{kel,kpc:ksel,k59:+val("f_k59")||0}:{},tg.ng?{ng:tg.ng}:{},tg.pend?{pend:tg.pend}:{}));
   F.m.forEach((k,i)=>{const n=val("f_m"+i+"_name");
     if(k==="w")put("w",{id:uid("w"),hhId:hh.id,name:n,age:+val("f_m"+i+"_age")||null,preg:true,edd:val("f_m"+i+"_edd"),reg:TODAY,anc:a["m"+i+"_anc"]===1?1:0,cFirst:a["m"+i+"_first"]===1?1:0,cNoAnc:a["m"+i+"_anc"]===0?1:0});
     else{const dob=val("f_m"+i+"_dob"),m=put("w",{id:uid("w"),hhId:hh.id,name:val("f_m"+i+"_mother")||"?",preg:false,reg:TODAY,del:dob});
       put("c",{id:uid("c"),hhId:hh.id,mId:m.id,name:n,sex:a["m"+i+"_sex"]===1?"m":"f",dob,reg:TODAY,small:a["m"+i+"_small"]===1?1:0,cSick:a["m"+i+"_sick"]===1?1:0,cNoVax:a["m"+i+"_vax"]===0?1:0,vax:{}});}});
   put("cen",{id:uid("n"),hhId:hh.id,date:TODAY,by:me.id,pop:+val("f_pop")||0,wra:+val("f_wra")||0,lb5:+val("f_lb5")||0,sb5:+val("f_sb5")||0,mat5:+val("f_mat5")||0,deaths});
+  if(en&&ksel&&(ksel.a||ksel.b)){MAPUI.note=null;return go("kpc",{hid:hh.id,a:{}});}
   if(en){MAPUI.note=["Saved: the household of "+head+".",""];return go("czhome");}
   if(tg.pend){MAPUI.note=[tg.pend.adm?"Saved. This house is outside your Neighbor Groups, so it has been sent to the Administrator to place.":"Saved. Your CHW will confirm this household.",""];}
   go(F.m.length?"due":"reg");}
@@ -1039,6 +1051,7 @@ function vRep(){REPDATA={};const IG=S.sess.role==="igha";if(IG){if(!PGD[REP.prog
     tbl("dhis2","Monthly report for DHIS2",["Community unit","Care Group","Indicator","DHIS2 data element","Value"],DX.rows.map(r=>[r.ou,r.cg.join(", "),r.label,r.de,r.value]),{cap:30,num:[4]})+
     '<div class="row noprint"><button class="pri" data-act="dhis2" data-fmt="csv">Download for DHIS2 import (CSV)</button><button data-act="dhis2" data-fmt="json">Download for DHIS2 import (JSON)</button></div>'+
     '<p class="small muted">Import the file in DHIS2 with the Import/Export app (Data import), choosing <b>'+(dhisCfg().scheme==="uid"?"UID":"Code")+'</b> as the ID scheme for data elements and organisation units, and run it first as a dry run. The data element and community unit codes are set by the administrator in Settings; until they are, the file uses placeholder codes beginning CBIO_, which DHIS2 will reject.</p></div>';
+  h+=repKpc(P,IG);
   return h;}
 /* ---------- IGHA level: each country shown separately, without names ---------- */
 function vIgha(){REPDATA={};const R=repRange(),PG=S.progs||[],pc=(n,d)=>d?Math.round(100*n/d)+"%":"–";
@@ -1358,6 +1371,118 @@ function vModel(){const c=S.cfg,P=people(S.hh);
   const cs=(k,title,src)=>'<div class="card"><h3>'+title+'</h3><div class="tblwrap"><table>'+Object.keys(c[k]).map(x=>"<tr><td>"+esc(x)+"</td><td>"+inp(k+"."+x,c[k][x])+"</td></tr>").join("")+'</table></div><p class="small muted">'+src+"</p></div>";
   h+=cs("neo","Causes of neonatal death (share)","WHO-MCEE estimates for Kenya, 2015, as published by UNICEF.")+cs("pn","Causes of death at 1-23 months (share)","Derived from Ministry of Health under-five shares (2021). Malaria share varies by zone. Replace with current WHO estimates for Kenya.");
   return h+'<div class="row"><button data-act="resetcfg">Reset to Kenya defaults</button></div>';}
+/* ---------- KPC survey (Knowledge, Practice and Coverage): an independent check by Enumerators ----------
+   Baseline round: during the census, every nth household with a child in an age group is chosen for a longer interview (systematic sampling).
+   Two age groups: youngest child aged 0-23 months, and youngest child aged 24-59 months. One record per household, type "k". */
+const KPCDEF={base:false,size:10000,n:200,s1:.30,s2:.35};
+const KPC=()=>Object.assign({},KPCDEF,(S.cfg&&S.cfg.kpc)||{});
+const kInt=g=>{const K=KPC();return Math.max(1,Math.floor(K.size*(g==="a"?K.s1:K.s2)/Math.max(1,K.n)));};
+const kHash=s=>{let h=7;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h;};
+const KGRP={a:"Youngest child aged 0 to 23 months",b:"Youngest child aged 24 to 59 months",h:"The household"};
+// [id, question, groups, youngest age in days, oldest age in days, asked only when this answer is Yes, matching home-visit figure, malaria areas only]
+const KPCQ=[
+ ["anc4","During this pregnancy, did the mother have 4 or more antenatal contacts?","a",0,729,null,"anc4"],
+ ["td","Did the mother have 2 or more tetanus injections before this birth (card or her report)?","a",0,729,null,"td"],
+ ["fac","Was the child born in a health facility?","a",0,729,null,"fac"],
+ ["sba","Did a doctor, nurse or midwife assist the birth?","a",0,729,null,"sba"],
+ ["eibf","Was the child put to the breast within 1 hour of birth?","a",0,729,null,"eibf"],
+ ["ebf","Yesterday, day and night, did the child have only breast milk (no water, other liquids or food)?","a",0,182,null,"ebf"],
+ ["mdd","Yesterday, did the child eat from 5 or more of the 8 food groups?","a",183,729,null,"mdd"],
+ ["card","Is the child's vaccination card seen today?","a",365,729,null,null],
+ ["penta3","Is pentavalent 3 recorded on the card?","a",365,729,"card","penta3"],
+ ["mr1","Is the first measles-rubella dose recorded on the card?","a",365,729,"card","mr1"],
+ ["vita","Did the child receive vitamin A in the last 6 months?","ab",183,1826,null,"vita"],
+ ["deworm","Did the child receive deworming medicine in the last 6 months?","ab",365,1826,null,null],
+ ["itn","Did the child sleep under a treated net last night?","ab",0,1826,null,"itn",1],
+ ["diar","Has the child had diarrhoea in the last 2 weeks?","ab",0,1826,null,null],
+ ["ors","Was the child given ORS for the diarrhoea?","ab",0,1826,"diar","ors"],
+ ["zinc","Was the child given zinc for the diarrhoea?","ab",0,1826,"diar","zinc"],
+ ["ari","Has the child had a cough with fast or difficult breathing in the last 2 weeks?","ab",0,1826,null,null],
+ ["pneu","Was care sought from a health worker or a health facility for it?","ab",0,1826,"ari","pneu"],
+ ["fever","Has the child had fever in the last 2 weeks?","ab",0,1826,null,null,1],
+ ["mal","Was the child tested for malaria the same day or the next day?","ab",0,1826,"fever","mal",1],
+ ["fp","Is the mother using a modern family planning method?","a",42,729,null,"fp"],
+ ["hw","Is there a handwashing place with soap and water (seen by the Enumerator)?","h",0,0,null,"hw"],
+ ["water","Is the drinking water treated or from a safe source?","h",0,0,null,"water"],
+ ["feces","Was the youngest child's last stool put in a latrine (or did the child use one)?","h",0,0,null,"feces"]];
+const KPCLAB={anc4:"4 or more antenatal contacts",td:"Mother protected against tetanus (Td2+)",fac:"Delivery in a health facility",sba:"Skilled attendant at birth",eibf:"Breastfed within 1 hour of birth",ebf:"Exclusive breastfeeding, 0 to 5 months",mdd:"Minimum dietary diversity, 6 to 23 months",
+ card:"Vaccination card seen, 12 to 23 months",penta3:"Pentavalent 3, 12 to 23 months with a card",mr1:"Measles-rubella 1, 12 to 23 months with a card",vita:"Vitamin A in the last 6 months",deworm:"Deworming in the last 6 months",itn:"Child slept under a treated net",diar:"Diarrhoea in the last 2 weeks",
+ ors:"ORS for diarrhoea",zinc:"Zinc for diarrhoea",ari:"Cough with fast or difficult breathing in the last 2 weeks",pneu:"Care sought for suspected pneumonia",fever:"Fever in the last 2 weeks",mal:"Malaria test for fever, same or next day",fp:"Mothers using a modern method",
+ hw:"Handwashing place with soap and water",water:"Safe drinking water",feces:"Child's stool put in a latrine",muac:"MUAC under 12.5 cm"};
+const kAsk=(q,g,age,ans)=>q[2].includes(g)&&(g==="h"||(age>=q[3]&&age<=q[4]))&&(!q[7]||S.cfg.malaria!==false)&&(!q[5]||ans[g+"_"+q[5]]===0);
+// Systematic sampling: among the households this census pair has completed that have a child in the group, every nth one is chosen. The starting point differs for each pair.
+function kpcSelect(meId,el){if(!KPC().base)return null;const o={};
+  for(const g of ["a","b"]){if(!el[g])continue;const k=kInt(g),n=S.hh.filter(h=>h.cen&&h.cen.by===meId&&h.cen.st==="done"&&h.kel&&h.kel[g]).length;o[g]=(n+kHash(meId+g)%k)%k===0?1:0;}
+  return o;}
+const kRec=hid=>S.k.find(k=>k.hhId===hid&&k.r==="base");
+const kpcTodo=()=>S.hh.filter(h=>h.chvId===S.sess.id&&h.kpc&&(h.kpc.a||h.kpc.b)&&!(kRec(h.id)&&kRec(h.id).st!=="cb"));
+const YNK=["Yes","No","Does not know"];
+function vKpc(){const F=UI.f;F.a=F.a||{};const hh=by("hh",F.hid);if(!hh)return "<p>Household not found.</p>";
+  const kids=S.c.filter(c=>c.hhId===hh.id&&!c.death&&diff(TODAY,c.dob)<730).sort((x,y)=>x.dob<y.dob?1:-1),ca=hh.kpc.a?kids[0]:null,K=F.keep||{},bdob=K.f_kbdob||"",bage=bdob?diff(TODAY,bdob):null;
+  let h="<h1>KPC interview</h1><p class='muted'>Household of "+esc(hh.head)+"</p>"+
+    '<div class="card"><div class="do">This household was chosen by its place in the count, not for any other reason. Ask for the mother or main carer of the child. Say: "We would like to ask some more questions about the health of your child. It takes about 30 to 45 minutes. Your answers are not shown to the health workers who visit you. You may stop at any time."</div>'+
+    pickF("kout","What happened",["Interview now","Carer not available: come back","Refused"])+"</div>";
+  if(F.a.kout===0){
+    for(const g of ["a","b"]){if(!hh.kpc[g])continue;
+      const age=g==="a"?(ca?diff(TODAY,ca.dob):null):bage;
+      h+='<div class="card"><h2>'+KGRP[g]+"</h2>"+(g==="a"?(ca?"<p><b>"+esc(ca.name)+"</b> · born "+ca.dob+"</p>":'<p class="muted">No child under 24 months is recorded in this household.</p>'):
+        fld("f_kbdob","Date of birth of the youngest child aged 24 to 59 months (from the card where there is one)","date","",'max="'+addD(TODAY,-730)+'" min="'+addD(TODAY,-1826)+'"')+(bdob&&(bage<730||bage>1826)?'<p class="note warn">This date is outside 24 to 59 months.</p>':""));
+      if(age!==null&&(g==="a"||(age>=730&&age<=1826))){
+        h+=KPCQ.filter(q=>kAsk(q,g,age,F.a)).map(q=>pickF(g+"_"+q[0],q[1],YNK)).join("");
+        if(age>=183)h+=fld("f_k"+g+"muac","Upper-arm measurement (MUAC) in cm, measured now","number","",'step="0.1" min="6" max="25"');}
+      else if(g==="b")h+='<p class="small muted">Enter the date of birth to see the questions. Use the keyboard for this field.</p>';
+      h+="</div>";}
+    h+='<div class="card"><h2>'+KGRP.h+"</h2>"+KPCQ.filter(q=>kAsk(q,"h",0,F.a)).map(q=>pickF("h_"+q[0],q[1],YNK)).join("")+"</div>";}
+  return h+'<div class="row"><button class="pri" data-act="savekpc">'+esc(t("Save"))+'</button><button data-go="czhome">Later</button><span class="small muted" id="kpcmsg"></span></div>';}
+function saveKpc(){stash();const F=UI.f,a=F.a,hh=by("hh",F.hid),K=F.keep||{},msg=m=>{$("#kpcmsg").textContent=m;};
+  if(a.kout===undefined)return msg("Answer what happened.");
+  const old=kRec(hh.id),rec={id:old?old.id:uid("k"),hhId:hh.id,r:"base",date:TODAY,by:S.sess.id,st:a.kout===0?"done":a.kout===1?"cb":"ref"};
+  if(a.kout===0){const kids=S.c.filter(c=>c.hhId===hh.id&&!c.death&&diff(TODAY,c.dob)<730).sort((x,y)=>x.dob<y.dob?1:-1);
+    for(const g of ["a","b","h"]){let age=0;
+      if(g==="a"){if(!hh.kpc.a||!kids[0])continue;age=diff(TODAY,kids[0].dob);}
+      if(g==="b"){if(!hh.kpc.b)continue;if(!K.f_kbdob)return msg("Enter the date of birth of the child aged 24 to 59 months.");age=diff(TODAY,K.f_kbdob);if(age<730||age>1826)return msg("The second child must be aged 24 to 59 months.");}
+      const ans={};for(const q of KPCQ.filter(q=>kAsk(q,g,age,a))){const v=a[g+"_"+q[0]];if(v===undefined){F.tried=1;return msg("Answer every question. Choose 'Does not know' where the carer cannot say.");}ans[q[0]]=v===0?1:v===1?0:null;}
+      if(g==="h")rec.h=ans;else{const mu=K["f_k"+g+"muac"];rec[g]={age,ans,muac:mu?+mu:null};if(g==="a")rec.a.cid=kids[0].id;}}}
+  put("k",rec);MAPUI.note=[rec.st==="done"?"KPC interview saved.":rec.st==="cb"?"Saved for a call-back. The household stays on your KPC list.":"Saved as refused.",""];go("czhome");}
+// Wilson 95% confidence interval for a proportion
+function wilson(n,d){if(!d)return null;const z=1.96,p=n/d,den=1+z*z/d,c=(p+z*z/(2*d))/den,w=z*Math.sqrt(p*(1-p)/d+z*z/(4*d*d))/den;return [Math.max(0,c-w),Math.min(1,c+w)];}
+function kpcStat(L,q,g){let n=0,d=0;for(const k of L){if(k.st!=="done")continue;const G=g==="h"?k.h:k[g];if(!G)continue;const A=g==="h"?G:G.ans;if(!(q in A))continue;d++;if(A[q]===1)n++;}return [n,d];}
+function kpcMuac(L,g){let n=0,d=0;for(const k of L){const G=k[g];if(k.st==="done"&&G&&G.muac){d++;if(G.muac<12.5)n++;}}return [n,d];}
+// The same indicators from home-visit records in a period (children under 24 months only, because home visits stop at 24 months).
+function kpcHome(P,R,asOf){const {C}=P,cid=new Set(C.map(c=>c.id)),V=S.v.filter(v=>cid.has(v.subj)&&inR(v.date,R)),B=C.filter(c=>c.place&&inR(c.dob,R)),o={};
+  const va=(q,f)=>{const A=V.filter(v=>v.a[q]!==undefined);return [A.filter(v=>f?f(v.a[q]):v.a[q]===1).length,A.length];},sh=(A,f)=>[A.filter(f).length,A.length];
+  o.anc4=sh(B.filter(c=>c.mAnc!==undefined),c=>c.mAnc>=4);o.td=sh(B.filter(c=>c.mTd!==undefined),c=>c.mTd>=2);o.fac=sh(B,c=>c.place==="f");o.sba=sh(B,c=>c.sba);o.eibf=sh(B,c=>c.eibf);
+  o.ebf=va("n_ebf");o.mdd=va("c_mdd",x=>x>=5);o.vita=va("c_vita");o.itn=va("n_itn");o.ors=va("c_ors");o.zinc=va("c_zinc");o.pneu=va("c_pneu");o.mal=va("c_mal");o.fp=va("c_fp");o.hw=va("hh_hw");o.water=va("hh_water");o.feces=va("hh_feces");o.muac=va("c_muac",x=>x<12.5);
+  const Y=C.filter(c=>{const a=diff(asOf,c.dob);return a>=365&&a<730&&!c.death&&cardSeen(c);});o.penta3=sh(Y,c=>(c.vax||{}).PENTA3);o.mr1=sh(Y,c=>(c.vax||{}).MR1);
+  return o;}
+const KROUND={base:"Baseline (during the census)",r1:"Round at 2 years"};
+function repKpc(P0,IG){const P=people(S.hh.filter(h=>(by("staff",h.chvId)||{}).role==="chv")),pc=x=>Math.round(100*x)+"%",all=S.k.filter(k=>k.st==="done"),rounds=[...new Set(all.map(k=>k.r))].sort().reverse();
+  let h='<h2 class="rep">8. KPC survey and home-visit records</h2>';
+  if(!rounds.length)return h+'<div class="card"><p class="muted">No KPC interviews yet. The administrator can turn on the baseline KPC in Settings; Enumerators then interview a sample of households during the census.</p></div>';
+  REP.kr=rounds.includes(REP.kr)?REP.kr:rounds[0];const L=all.filter(k=>k.r===REP.kr),ds=L.map(k=>k.date).sort(),end=ds[ds.length-1],R={a:addD(end,-364),b:end},HV=kpcHome(P,R,end),rows=[],csv=[];
+  const na=L.filter(k=>k.a).length,nb=L.filter(k=>k.b).length;
+  const bar=(ci,p,hv)=>'<div style="position:relative;height:22px;min-width:180px;background:var(--info-bg);border-radius:4px"><div title="95% confidence interval" style="position:absolute;top:9px;height:4px;left:'+(100*ci[0]).toFixed(1)+"%;width:"+Math.max(.6,100*(ci[1]-ci[0])).toFixed(1)+'%;background:var(--accent)"></div><div style="position:absolute;top:3px;height:16px;width:3px;left:calc('+(100*p).toFixed(1)+'% - 1px);background:var(--accent)"></div>'+(hv===null?"":'<div title="Home visits" style="position:absolute;top:1px;left:calc('+(100*hv).toFixed(1)+'% - 6px);font-size:14px;line-height:20px;color:var(--bad)">&#9670;</div>')+"</div>";
+  const line=(id,g)=>{const s=id==="muac"?kpcMuac(L,g):kpcStat(L,id,g);if(!s[1])return;const p=s[0]/s[1],ci=wilson(s[0],s[1]),m=g==="b"?null:HV[id],hv=m&&m[1]>=20?m[0]/m[1]:null,out=hv!==null&&(hv<ci[0]||hv>ci[1]);
+    rows.push("<tr><td>"+esc(KPCLAB[id])+'</td><td>'+(g==="a"?"0-23 m":g==="b"?"24-59 m":"Household")+'</td><td class="n">'+s[0]+" / "+s[1]+'</td><td class="n">'+pc(p)+'</td><td class="n">'+pc(ci[0])+" to "+pc(ci[1])+"</td><td>"+bar(ci,p,hv)+'</td><td class="n">'+(hv===null?(g==="b"?"no visits at this age":m&&m[1]?"too few":"not recorded"):pc(hv)+" ("+m[1]+")")+"</td><td>"+(out?'<span class="chip '+(hv>ci[1]?"bad":"warn")+'">'+(hv>ci[1]?"Home visits higher":"Home visits lower")+"</span>":hv===null?"":'<span class="chip good">Agree</span>')+"</td></tr>");
+    csv.push([KPCLAB[id],g==="a"?"0-23 months":g==="b"?"24-59 months":"Household",s[0],s[1],pc(p),pc(ci[0]),pc(ci[1]),hv===null?"":pc(hv),m?m[1]:"",out?(hv>ci[1]?"Home visits higher":"Home visits lower"):hv===null?"":"Agree"]);};
+  for(const q of KPCQ)for(const g of q[2])line(q[0],g);line("muac","a");line("muac","b");
+  REPDATA.kpc={title:"KPC survey and home-visit records",head:["Indicator","Group","Yes","Interviews","KPC","CI low","CI high","Home visits","Home-visit answers","Result"],rows:csv};
+  h+='<div class="card"><div class="row noprint"><div class="q"><label class="t" for="rp_kr">Survey round</label><select id="rp_kr" data-rep="kr">'+rounds.map(r=>'<option value="'+r+'"'+(r===REP.kr?" selected":"")+">"+(KROUND[r]||r)+"</option>").join("")+"</select></div></div>"+
+    "<p class='small'>"+L.length+" households interviewed by Enumerators, "+ds[0]+" to "+end+": "+na+" children aged 0 to 23 months and "+nb+" aged 24 to 59 months. Home-visit figures use the answers recorded by CHWs and volunteers in the 12 months to "+end+", for the whole programme.</p>"+
+    '<div class="tblwrap"><table><tr><th>Indicator</th><th>Group</th><th class="n">Yes / interviews</th><th class="n">KPC</th><th class="n">95% confidence interval</th><th>0% to 100%</th><th class="n">Home visits (answers)</th><th>Result</th></tr>'+rows.join("")+"</table></div>"+
+    '<div class="row noprint"><button data-act="csv" data-id="kpc">Download this table</button></div>'+
+    '<p class="small muted">The blue line is the 95% confidence interval of the KPC estimate (Wilson method), the range within which the true value probably lies. The blue mark is the KPC estimate and the red diamond is the figure from home visits. A row is flagged when the home-visit figure falls outside the interval. Home visits cover children under 24 months only. "Does not know" counts as not done. A home-visit figure from fewer than 20 answers is not compared. A difference can come from reporting at home visits, from a real change between the two dates, or from differences in who is asked; it is a reason to look, not proof of an error.</p></div>';
+  return h;}
+function setKpc(){const K=KPC(),adm=S.sess.role==="admin",dis=adm?"":" disabled",done=S.hh.filter(h=>h.cen&&h.cen.st==="done"&&h.kel),oa=done.filter(h=>h.kel.a).length,ob=done.filter(h=>h.kel.b).length;
+  return '<div class="card"><h3>KPC survey ('+S.cfg.country+')</h3><label class="row" style="gap:10px;align-items:flex-start;margin-block:10px;flex-wrap:nowrap"><input type="checkbox" data-kpc="base"'+(K.base?" checked":"")+dis+' style="width:22px;height:22px;flex:none;margin:0"> <span style="flex:1;min-width:0"><b>Baseline KPC during the census.</b> Enumerators interview a sample of households about practices and coverage, chosen by systematic sampling as the census proceeds.</span></label>'+
+    '<div class="q"><label class="t" for="kpc_n">Interviews wanted in each age group: <b id="kpc_nv">'+K.n+'</b></label><input type="range" id="kpc_n" data-kpc="n" min="50" max="400" step="10" value="'+K.n+'"'+dis+' style="width:100%"></div>'+
+    '<div class="q"><label class="t">Households expected in the census (all households in the area)</label><input type="number" min="100" step="100" data-kpc="size" value="'+K.size+'"'+dis+"></div>"+
+    '<div class="q"><label class="t">Expected share of households with a child aged 0 to 23 months (%)</label><input type="number" min="1" max="100" step="1" data-kpc="s1" value="'+Math.round(K.s1*100)+'"'+dis+"></div>"+
+    '<div class="q"><label class="t">Expected share of households with a child aged 24 to 59 months (%)</label><input type="number" min="1" max="100" step="1" data-kpc="s2" value="'+Math.round(K.s2*100)+'"'+dis+"></div>"+
+    '<p class="small" id="kpc_int">With these numbers: every <b>'+kInt("a")+'</b>'+ord(kInt("a"))+" household with a child aged 0 to 23 months, and every <b>"+kInt("b")+"</b>"+ord(kInt("b"))+" household with a child aged 24 to 59 months, is chosen. A 95% confidence interval at "+K.n+" interviews is about plus or minus "+Math.round(100*1.96*Math.sqrt(.25/K.n))+" percentage points.</p>"+
+    (done.length>=30?'<p class="small muted">In the census so far, '+Math.round(100*oa/done.length)+"% of "+done.length+" completed households have a child aged 0 to 23 months and "+Math.round(100*ob/done.length)+"% a child aged 24 to 59 months.</p>":"")+
+    '<p class="small muted">Set these before the census starts. Changing them during the census changes the chance of selection for the households still to come.'+(adm?"":" Only the administrator can change these.")+"</p></div>";}
+const ord=n=>n%10===1&&n%100!==11?"st":n%10===2&&n%100!==12?"nd":n%10===3&&n%100!==13?"rd":"th";
 function vSet(){
   let h="<h1>"+esc(t("Settings"))+'</h1><div class="card"><h3>'+esc(t("Languages on this tablet"))+'</h3><div class="row">'+Object.keys(LANGS).map(k=>'<span class="chip good">'+esc(LANGS[k].name)+"</span>").join("")+"</div>"+
     '<div class="row"><input id="newlang" class="grow" placeholder="'+esc(t("Type a language name"))+'" list="lgs"><datalist id="lgs">'+["French","Portuguese","Spanish","Haitian Creole","Luo","Kikuyu","Somali","Amharic","Hausa","Twi","Ewe","Arabic","Hindi","Bengali","K'iche'","Quechua"].map(x=>"<option>"+x+"</option>").join("")+'</datalist><button class="pri" data-act="getlang">'+esc(t("Download"))+'</button></div><p class="small muted" id="langmsg">A new language needs a connection once. It is then stored on this tablet and works offline.</p></div>';
@@ -1372,8 +1497,9 @@ function vSet(){
     '<h3>Community unit of each Care Group</h3><div class="tblwrap"><table><tr><th>Care Group</th><th>DHIS2 organisation unit</th></tr>'+S.staff.filter(x=>x.role==="chw").sort((a,b)=>(a.cg||0)-(b.cg||0)).map(w=>"<tr><td>Care Group "+(w.cg||"")+" · "+esc(w.name)+"</td><td>"+inp("ou|"+w.id,c.ou[w.id],"CBIO_CG"+(w.cg||""))+"</td></tr>").join("")+"</table></div>"+
     '<h3>Data elements</h3><div class="tblwrap"><table><tr><th>Indicator</th><th>DHIS2 data element</th></tr>'+DHIS2_IND.map(i=>"<tr><td>"+esc(i[3])+"</td><td>"+inp("de|"+i[0],c.de[i[0]],i[1])+"</td></tr>").join("")+"</table></div>"+
     (adm2?'<p class="small muted">Saved as you type, with the programme\'s other settings.</p>':'<p class="small muted">Only the administrator can change these.</p>')+"</div>";}
+  if(["admin","sup"].includes(S.sess.role))h+=setKpc();
   if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included)</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
-  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.19. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
+  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.20. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
   return h;}
 
 /* >>> src/geo (do not edit here; edit src/geo_core.js, src/geo_mch.js and src/pages.js, then run build.py) >>> */
@@ -1797,6 +1923,7 @@ function czRow(h,btn){const c=h.cen;return '<div class="card"><div class="row"><
 function vCzHome(){const hs=czMine(),n=st=>hs.filter(h=>h.cen.st===st).length,td=hs.filter(h=>h.cen.d===TODAY);
   return "<h1>Census</h1>"+(MAPUI.note?'<div class="note '+(MAPUI.note[1]||"")+'">'+esc(MAPUI.note[0])+"</div>":"")+'<div class="card"><div class="do">Visit every house in your block, one after another. At each door, tap the button and follow the steps. Record a house even when nobody is home, when the family refuses, or when nobody lives there.</div><div class="row"><button class="pri" style="min-height:64px;font-size:20px" data-act="cznew">Start a new household</button></div></div>'+
     '<div class="grid">'+[["Completed",n("done")],["To call back",n("cb")],["Refused",n("ref")],["Vacant, or not a home",n("vac")]].map(x=>'<div class="card"><h3>'+x[0]+'</h3><div class="big">'+x[1]+"</div></div>").join("")+"</div>"+
+    (kpcTodo().length?"<h2>KPC interviews to do <span class='muted small'>"+kpcTodo().length+"</span></h2>"+kpcTodo().map(h=>czRow(h,'<button class="pri" data-act="kpcgo" data-id="'+h.id+'">Interview</button>')).join(""):"")+
     "<h2>Recorded today <span class='muted small'>"+td.length+"</span></h2>"+(td.length?td.slice().reverse().map(h=>czRow(h)).join(""):'<div class="card"><p class="muted">Nothing yet today.</p></div>');}
 function vCzBack(){const hs=czMine().filter(h=>h.cen.st==="cb");
   return "<h1>Call-backs</h1><p class='muted'>"+hs.length+" house"+(hs.length===1?"":"s")+" to visit again. Go at the best time shown. After the second visit, save the house whatever you find.</p>"+(hs.length?hs.map(h=>czRow(h,'<button class="pri" data-act="czcb" data-id="'+h.id+'">Go back now</button>')).join(""):'<div class="card"><p class="muted">No call-backs are waiting.</p></div>');}
@@ -2183,6 +2310,8 @@ document.addEventListener("click",e=>{
   if(A==="addmem"){F.m.push(d.kind);return keep();}
   if(A==="adddeath"){F.d.push(1);return keep();}
   if(A==="savecensus")return saveCensus();
+  if(A==="savekpc")return saveKpc();
+  if(A==="kpcgo"){MAPUI.note=null;return go("kpc",{hid:d.id,a:{}});}
   if(A==="usecensus"){const c=censusStats();if(c.lb>=500){S.cfg.rates.nmr=Math.round(c.d0/c.lb*10000)/10;S.cfg.rates.pn=Math.round(c.dpn/c.lb*10000)/10;save();pushCfg();}return render();}
   if(A==="rr"){let n=0,left=60;const box=$("#rrbox");clearInterval(rrT);
     box.innerHTML='<button class="tap pri" id="tapb">'+esc(t("Tap once for each breath"))+' · <span id="rn">0</span></button><p class="small muted"><span id="rl">60</span> '+esc(t("seconds left"))+"</p>";
@@ -2197,13 +2326,14 @@ document.addEventListener("click",e=>{
 function keep(){const y=window.scrollY;stash();render();window.scrollTo(0,y);}
 function stash(){UI.f=UI.f||{};document.querySelectorAll("#app input[id^=f_],#app textarea[id^=f_],#app select[id^=f_]").forEach(e=>{UI.f.keep=UI.f.keep||{};UI.f.keep[e.id]=e.value;});}
 const obs=new MutationObserver(()=>{const k=UI.f&&UI.f.keep;if(!k)return;for(const id in k){const e=document.getElementById(id);if(e&&e.value!==k[id]&&document.activeElement!==e)e.value=k[id];}});
-document.addEventListener("input",e=>{const d=e.target.dataset;
+document.addEventListener("input",e=>{const d=e.target.dataset;if(d.kpc==="n"){const o=document.getElementById("kpc_nv");if(o)o.textContent=e.target.value;}
   if(d.num){const v=e.target.value;if(v==="")delete UI.f.a[d.num];else UI.f.a[d.num]=+v;}
   if(e.target.id==="regq"){UI.f=Object.assign({},UI.view==="refs"?{}:null,{q:e.target.value});const y=window.scrollY;render();const i=$("#regq");i.focus();i.setSelectionRange(i.value.length,i.value.length);window.scrollTo(0,y);}});
 document.addEventListener("change",e=>{const el=e.target,d=el.dataset;
   if(el.id==="lang"){lang=S.lang=el.value;save();render();}
   if(el.id==="role"&&S.mode==="example"){const [r,id,pg]=el.value.split("|");S.sess={role:r,id:id||null,prog:pg||null};if(pg)setProg(pg);save();go(r==="igha"?"igha":r==="admin"?"admin":r==="sup"?"qivc":"due");}
   if(d.qsel){stash();UI.f[d.qsel]=el.value;if(d.qsel==="wid"||d.qsel==="kind")UI.f.a={};return keep();}
+  if(d.kpc){if(S.sess.role!=="admin")return;const K=S.cfg.kpc=KPC();K[d.kpc]=d.kpc==="base"?el.checked:d.kpc==="s1"||d.kpc==="s2"?clamp(+el.value/100,.01,1):Math.max(1,+el.value||1);save();pushCfg();const y=window.scrollY;render();window.scrollTo(0,y);return;}
   if(d.opt){if(S.sess.role!=="admin")return;S.cfg[d.opt]=el.checked;applyOpts(S.cfg);save();if(live())pushCfg();render();return;}
   if(d.dhis){if(S.sess.role!=="admin")return;const c=dhisCfg();if(d.dhis==="scheme")c.scheme=el.value;else{const [k,id]=d.dhis.split("|");c[k][id]=el.value.trim();}save();pushCfg();return;}
   if(d.rep){REP[d.rep]=el.value;if(d.rep==="prog")REP.area="";const y=window.scrollY;render();window.scrollTo(0,y);return;}

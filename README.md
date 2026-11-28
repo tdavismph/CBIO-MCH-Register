@@ -2,7 +2,7 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.19.** This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
+**Status: pilot build 0.20.** This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
 
 ## What it does
 
@@ -14,6 +14,15 @@ A maternal and child health home visit register for Community Health Workers (CH
 - Modelled lives saved and DALYs averted (Lives Saved Tool method, simplified), measured mortality, coverage indicators
 - Administrator Reports page: programme summary (lives saved and DALYs averted to date), coverage for a chosen period beside the previous period and the baseline, mortality, worker activity, and action lists; each table downloads as a CSV file and the page prints or saves as a PDF
 - English and Swahili; works offline once opened
+
+## Changes in build 0.20
+
+- **Baseline KPC survey during the census.** KPC stands for Knowledge, Practice and Coverage. When the administrator turns it on in Settings, Enumerators interview a sample of households while they do the census. Households are chosen by systematic sampling: every nth completed household with a child aged 0 to 23 months, and every nth with a child aged 24 to 59 months, counted separately for each census pair from a different starting point. The administrator sets the number of interviews wanted in each age group (a slider, 200 by default), the number of households expected in the census, and the expected share of households with a child in each age group; Settings shows the resulting intervals. The census form asks Enumerators for the number of children aged 24 to 59 months.
+- **KPC interview.** One interview covers the youngest child in each chosen age group and the household: antenatal care, birth, breastfeeding, diet, vaccines from the card, vitamin A, deworming, treated nets, care for diarrhoea, suspected pneumonia and fever, family planning, upper-arm measurement, handwashing, water and stool disposal. A carer who is not at home is kept on the Enumerators' list for a call-back.
+- **Report 8, KPC survey and home-visit records.** For each indicator the report shows the KPC estimate with its 95% confidence interval (Wilson method) as a bar, beside the figure from home-visit records for the 12 months to the end of the survey round. A row is flagged when the home-visit figure falls outside the interval.
+- **Independence.** KPC interviews are recorded by Enumerators only. CHWs and Care Group Volunteers never receive them; Supervisors and the Administrator do.
+- **Example data** has a baseline round and a round at two years, 200 children in each age group, so that the report can be seen. Collecting a round after the baseline is not built yet.
+- **Server:** run `server/setup.sql` again in the Supabase project `cbio-home-visit-register`. Until then, KPC interviews stay on the Enumerators' tablet and are not sent.
 
 ## Changes in build 0.19
 
