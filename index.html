@@ -321,7 +321,7 @@ let PGD=null; // example mode: the records of each programme, {programme id:{hh:
 const curProg=()=>(S.progs||[]).find(p=>p.id===S.pid)||null;
 function setProg(pid){if(!PGD||!PGD[pid]||S.pid===pid)return;if(S.pid&&PGD[S.pid])PGD[S.pid].vix=VIX;for(const ty of TYPES)S[ty]=PGD[pid][ty];S.pid=pid;S.cfg=curProg().cfg;VIX=PGD[pid].vix||null;mapOwn();}
 function withProg(pid,fn){const old=S.pid;setProg(pid);try{return fn(curProg());}finally{if(old&&old!==pid)setProg(old);}}
-const TYPES=["hh","w","c","v","r","d","staff","cen","q","k","ks"]; // q = QIVC (observation checklist of a worker)
+const TYPES=["hh","w","c","v","r","d","staff","cen","q","k","ks","lm"]; // q = QIVC (observation checklist of a worker)
 const DEMO=location.hash==="#demo"||location.hash==="#example";
 const CC=((()=>{try{return new URLSearchParams(location.search).get("c");}catch(e){return null;}})()||"ke").toLowerCase().replace(/[^a-z]/g,"")||"ke"; // country database in use // a link ending in #demo always opens the example data, with its own storage, and leaves a signed-in worker untouched
 const IDB={db:null,
@@ -364,7 +364,8 @@ const ERR={country_admin_only:"Only the country administrator can do this.",no_s
 const errText=c=>t(ERR[c]||"The server did not respond as expected.")+(ERR[c]?"":" ("+c+")");
 let LOCKED=false,authMsg="",syncMsg="",syncing=false,syncT=null;
 const live=()=>S.mode==="live"&&!!(S.auth&&S.auth.token);
-function scopeOf(ty,r){if(ty==="q")return r.wid;if(ty==="k")return r.by;if(ty==="ks")return r.enumId; // a KPC interview stays with the Enumerators who made it: CHWs and volunteers never receive it
+function scopeOf(ty,r){if(ty==="lm")return r.by;   // a landmark stays with the worker who added it
+  if(ty==="q")return r.wid;if(ty==="k")return r.by;if(ty==="ks")return r.enumId; // a KPC interview stays with the Enumerators who made it: CHWs and volunteers never receive it
   // a QIVC belongs with the worker observed
   const hhId=ty==="hh"?r.id:ty==="d"?((by("w",r.subj)||by("c",r.subj)||{}).hhId):r.hhId,h=ty==="hh"?r:by("hh",hhId);return h?h.chvId:null;} // the Care Group Volunteer who owns the household
 function wipe(){for(const ty of TYPES)S[ty]=[];VIX=null;S.bounds={};if(PGD){PGD=null;S.pid=null;S.progs=null;S.cfg=clone(CFGS[SERVER.country]||DEFAULT_CFG);}}
@@ -382,7 +383,7 @@ async function sync(){
   try{const T=S.auth.token;
     S.staff=await rpc("cbio_workers_list",{p_token:T});
     {const me=S.auth.worker||{},key=me.role==="sup"?"supId":me.role==="fac"?"facId":null; // a Supervisor or facility now limited to its own CHWs drops the records of the others from this computer
-      if(key&&S.staff.some(x=>x.role==="chw"&&x[key]===me.id)){const ok=new Set(S.staff.map(x=>x.id)),own={};for(const ty of TYPES)if(!["staff","k","ks"].includes(ty))own[ty]=S[ty].map(r=>scopeOf(ty,r));
+      if(key&&S.staff.some(x=>x.role==="chw"&&x[key]===me.id)){const ok=new Set(S.staff.map(x=>x.id)),own={};for(const ty of TYPES)if(!["staff","k","ks","lm"].includes(ty))own[ty]=S[ty].map(r=>scopeOf(ty,r));
         for(const ty in own)S[ty]=S[ty].filter((r,i)=>r.dirty||!own[ty][i]||ok.has(own[ty][i]));VIX=null;}}
     try{S.plist=await rpc("cbio_programmes_list",{p_token:T});}catch(e){if(e.code==="not_signed_in"||e.code==="offline")throw e;S.plist=null;} // absent on a database set up before version 0.4
     const out=[];for(const ty of TYPES){if(ty==="staff")continue;for(const r of S[ty])if(r.dirty){const cgv=scopeOf(ty,r);if(cgv)out.push({r,p:{id:r.id,ty,cgv,u:r.u,body:Object.assign({},r,{dirty:false})}});}}
@@ -779,6 +780,11 @@ function demoOne(sp){
         if(q[2]==="h"){h[q[0]]=v;continue;}if(!q[2].includes(g)||age<q[3]||age>q[4]||(q[7]&&S.cfg.malaria===false))continue;if(q[5]&&ans[q[5]]!==1)continue;
         if(q[8]==="m"){const e=q[0]==="liq"?(RK()<PP.ebf6?6:Math.floor(RK()*6)):(ans.liq===6?6:RK()<.6?6:Math.max(ans.liq,Math.floor(RK()*6)));ans[q[0]]=e;continue;}ans[q[0]]=v;}
       S.k.push(D({id:"k_"+r+i+X,hhId:null,r,date:addD(TODAY,d0-Math.floor(RK()*30)),by:en?en.id:"",st:"done",[g]:{age,ans,muac:age>=183?(u=>+(u<(r==="r1"?.01:.02)?10.6+RK()*.8:u<(r==="r1"?.13:.18)?11.5+RK()*.9:12.5+RK()*3.5).toFixed(1))(RK()):null},h}));}}
+  if(XP){ // landmarks added by workers, so that the map of an area with few landmarks shows how they look
+    const at=(ws,dx,dy)=>{const hs=S.hh.filter(h=>ws.includes(h.chvId)&&h.cen&&h.cen.gps);if(!hs.length)return null;return {lat:+(hs.reduce((t,h)=>t+h.cen.gps.lat,0)/hs.length+dy).toFixed(6),lon:+(hs.reduce((t,h)=>t+h.cen.gps.lon,0)/hs.length+dx).toFixed(6),acc:6,t:0};},
+      vols=i=>S.staff.filter(w=>w.role==="chv"&&w.chwId==="s_chw"+i+X).map(w=>w.id),c0=S.staff.find(w=>w.id==="s_chw0"+X),v0=S.staff.find(w=>w.id===vols(0)[0]);
+    [[c0,vols(0),0,0,"CG1 meeting site (example)",13],[v0,v0?[v0.id]:[],.0004,.0003,"Water point by the path (example)",12],[{id:"admin",name:"Administrator",role:"admin"},vols(1).concat(vols(2)),0,0,sp.id==="sl"?"Community health post (example)":"Dispensary (example)",4],[{id:"admin",name:"Administrator",role:"admin"},vols(3),.0003,-.0002,"Primary school (example)",3]]
+      .forEach((x,i)=>{const g=x[0]&&at(x[1],x[2],x[3]);if(g)S.lm.push(D({id:"lm_e"+i+X,by:x[0].id,byName:x[0].name,role:x[0].role,name:x[4],ty:x[5],gps:g,d:addD(TODAY,-20-i)}));});}
   exPlan(sp.seed);exBound();
 }
 
@@ -1692,7 +1698,7 @@ function vSet(){
   h+=exSwitch();
   if(["admin","sup"].includes(S.sess.role))h+=setKpc();
   if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included)</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
-  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.31.1. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
+  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.32. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
   return h;}
 
 /* >>> src/geo (do not edit here; edit src/geo_core.js, src/geo_mch.js and src/pages.js, then run build.py) >>> */
@@ -1765,7 +1771,8 @@ function mapPrep(M){if(M._g)return;const g=new Map(),C=500;M._c=C;M._kx=Math.cos
   M._w=(M.bbox[3]-M.bbox[1])*1e5;M._h=(M.bbox[2]-M.bbox[0])*1e5;
   M._rn=M.r.filter(r=>r[1]).sort((a,b)=>a[0]-b[0]);M._ps=(M.p||[]).slice().sort((a,b)=>PPRI[a[0]]-PPRI[b[0]]);}
 const RSTY=[[7,"#f3c98b"],[6,"#f6d9a3"],[5,"#f9e7b8"],[4,"#ffffff"],[3,"#ffffff"],[3,"#ffffff"],[3,"#ffffff"],[2,"#ffffff"],[2,"#ece7dc"],[1,"#c9b8a0"],[1,"#c9b8a0"],[1,"#c9b8a0"],[1,"#d8cdb8"]];
-function mapDraw(cv,M,items,sel){mapPrep(M);const st=MV[cv.id],dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+function mapDraw(cv,M,items,sel){mapPrep(M);const st=MV[cv.id];if(!st)return;   // a drawing asked for just before the page changed
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
   if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
   const c=cv.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle="#f4f1ea";c.fillRect(0,0,W,H);
   const kx=M._kx,k=st.k,X=x=>(x*kx-st.cx)*k+W/2,Y=y=>H/2-(y-st.cy)*k,x0=(st.cx-W/2/k)/kx,x1=(st.cx+W/2/k)/kx,y0=st.cy-H/2/k,y1=st.cy+H/2/k;
@@ -1785,6 +1792,11 @@ function mapDraw(cv,M,items,sel){mapPrep(M);const st=MV[cv.id],dpr=window.device
   // landmarks and street names, when the map is zoomed in enough to read them. A name is left out where it would cover another.
   {const FT="system-ui,sans-serif",boxes=[],free=(x,y,w,h)=>{for(const b of boxes)if(x<b[0]+b[2]&&x+w>b[0]&&y<b[1]+b[3]&&y+h>b[1])return false;boxes.push([x,y,w,h]);return true;};
    c.textBaseline="middle";
+   // landmarks added by the workers: an orange ring at every zoom, the name once the map is zoomed in a little
+   if(typeof lmPts==="function")for(const q of lmPts(M)){const x=X(q[2]),y=Y(q[3]);if(x<-10||x>W+10||y<-10||y>H+10)continue;const mk=lmMark(q[0]);
+     c.beginPath();c.arc(x,y,8,0,6.3);c.fillStyle="#fff";c.fill();c.lineWidth=2.2;c.strokeStyle="#c2570a";c.stroke();
+     c.fillStyle="#7a3606";c.textAlign="center";c.font="700 "+(mk.length>1?8:10)+"px "+FT;c.fillText(mk,x,y+.5);
+     if(k>=.45){c.font="600 11px "+FT;const tw=c.measureText(q[1]).width;if(free(x-9,y-9,tw+24,18)){c.textAlign="left";c.lineWidth=3;c.strokeStyle="rgba(255,255,255,.9)";c.strokeText(q[1],x+11,y);c.fillStyle="#7a3606";c.fillText(q[1],x+11,y);}}}
    if(k>=.7)for(const q of M._ps){if(PPRI[q[0]]>=4&&k<1.2)continue;const x=X(q[2]),y=Y(q[3]);if(x<-10||x>W+10||y<-10||y>H+10)continue;
      const lab=q[1]||PLAB[q[0]];c.font="600 11px "+FT;const tw=c.measureText(lab).width;if(!free(x-9,y-9,tw+24,18))continue;
      c.beginPath();c.arc(x,y,7.5,0,6.3);c.fillStyle="#fff";c.fill();c.lineWidth=1.4;c.strokeStyle="#4a3f7a";c.stroke();
@@ -2139,7 +2151,7 @@ function czTarget(gps,cgvId){const s=S.sess;if(s.role==="enum"||!ngOn())return {
 const czMine=()=>S.hh.filter(h=>h.chvId===S.sess.id&&h.cen);
 function czRow(h,btn){const c=h.cen;return '<div class="card"><div class="row"><div class="grow"><b>'+esc(h.head)+'</b><div class="small muted">'+c.d+(c.lm?" · "+esc(c.lm):"")+(c.cbTime?" · Best time: "+esc(c.cbTime):"")+(c.lang?" · Language: "+esc(c.lang):"")+(c.gps?"":" · no location")+'</div></div><span class="chip '+CST[c.st][1]+'">'+CST[c.st][0]+(c.st==="cb"&&c.why?": "+CZCB[c.why]:"")+"</span>"+(bdFar(c.gps)!=null?'<span class="chip warn">Outside the project area: ask the supervisor</span>':"")+(btn||"")+"</div></div>";}
 function vCzHome(){const hs=czMine(),n=st=>hs.filter(h=>h.cen.st===st).length,td=hs.filter(h=>h.cen.d===TODAY);
-  return "<h1>Census</h1>"+(MAPUI.note?'<div class="note '+(MAPUI.note[1]||"")+'">'+esc(MAPUI.note[0])+"</div>":"")+'<div class="card"><div class="do">Visit every house in your block, one after another. At each door, tap the button and follow the steps. Record a house even when nobody is home, when the family refuses, or when nobody lives there.</div><div class="row"><button class="pri" style="min-height:64px;font-size:20px" data-act="cznew">Start a new household</button></div></div>'+
+  return "<h1>Census</h1>"+(MAPUI.note?'<div class="note '+(MAPUI.note[1]||"")+'">'+esc(MAPUI.note[0])+"</div>":"")+'<div class="card"><div class="do">Visit every house in your block, one after another. At each door, tap the button and follow the steps. Record a house even when nobody is home, when the family refuses, or when nobody lives there.</div><div class="row"><button class="pri" style="min-height:64px;font-size:20px" data-act="cznew">Start a new household</button></div><div class="row" style="margin-top:10px"><button data-lm="add">Add a landmark</button> <span class="small muted">When you pass a clinic, school, church, mosque, market or other place that people know.</span></div></div>'+
     '<div class="grid">'+[["Completed",n("done")],["To call back",n("cb")],["Refused",n("ref")],["Vacant, or not a home",n("vac")]].map(x=>'<div class="card"><h3>'+x[0]+'</h3><div class="big">'+x[1]+"</div></div>").join("")+"</div>"+
     (kpcTodo().length?"<h2>KPC interviews to do <span class='muted small'>"+kpcTodo().length+"</span></h2>"+kpcTodo().map(x=>'<div class="card"><div class="row"><div class="grow"><b>'+esc(x.head)+'</b><div class="small muted">'+esc(kRound(x.r))+(x.sub?" · "+esc(x.sub):"")+(x.gps?' · <a href="geo:'+x.gps.lat+","+x.gps.lon+"?q="+x.gps.lat+","+x.gps.lon+'">Open in a map app</a>':"")+'</div></div><button class="pri" data-act="kpcgo" '+(x.ks?'data-ks="'+x.ks+'"':'data-id="'+x.hid+'"')+">Interview</button></div></div>").join(""):"")+
     "<h2>Recorded today <span class='muted small'>"+td.length+"</span></h2>"+(td.length?td.slice().reverse().map(h=>czRow(h)).join(""):'<div class="card"><p class="muted">Nothing yet today.</p></div>');}
@@ -2171,6 +2183,7 @@ function vCMap(){const r=S.sess.role,field=r==="chw"||r==="chv";let o="<h1>"+(fi
   if(MAPUI.bd&&!bdCan())MAPUI.bd=null;const bed=!!(MAPUI.bd&&MAPUI.bd.on);
   if(bed)o+=bdCard();
   o+=mapBox("cmap")+mapLegend()+bdLegend()+ngLegend()+(field&&ngOverlay()?'<p class="small muted">The outline shows '+(r==="chv"?"your Neighbor Group":"the Neighbor Groups in your Care Group area")+".</p>":"")+'<div id="mapinfo"></div>';
+  o+=lmCard();
   if(bdCan()&&!bed)o+=bdCard();
   if(r==="admin")o+=mapAreaCard();
   const key=S.sess.id+"|"+r+"|"+(S.pid||""),foc=UI.f&&UI.f.focus;if(MV.cmap&&MV.cmap.key!==key)delete MV.cmap;
@@ -2467,6 +2480,64 @@ function exBound(){S.bounds=S.bounds||{};delete S.bounds[bdKey()];BOUND.key=null
     const keep=[];for(const p of H)if(!keep.length||Math.hypot(p[0]-keep[keep.length-1][0],p[1]-keep[keep.length-1][1])>120)keep.push(p);   // a walked boundary has a point at each bend, not every few metres
     return{id:"ex"+i,closed:true,p:(keep.length>=3?keep:H).map(p=>[+(la0+p[1]/110540).toFixed(6),+(lo0+p[0]/(111320*Math.cos(la0*Math.PI/180))).toFixed(6),"g",8])};});
   S.bounds[bdKey()]={v:1,areas,out:{},by:"Supervisor (example)",at:Date.parse(TODAY+"T09:00:00"),base:null,dirty:false};bdLoad();}
+/* ---------- landmarks added by the workers (build 0.32) ----------
+   Many maps have few landmarks. A worker who stands at a clinic, a school or a meeting site taps Add a landmark, and the Register
+   keeps the place with a name and a type. Each landmark is a record (type "lm") that belongs to the worker who added it:
+     who may add: Administrator and Supervisor anywhere; a census pair anywhere (the census is still finding the houses);
+                  a CHW within LMNEAR metres of a household of her Care Group; a volunteer within LMNEAR metres of one of her households.
+     who sees it: the worker who added it, and those above: the CHW sees her volunteers', the Supervisor and the Administrator see all.
+     who removes: the worker who added it; a CHW also her volunteers'; the Administrator any.
+   A removed landmark is kept as a record marked gone, so that the removal reaches the other tablets. */
+const LMNEAR=300,LMOTHER=17;
+const lmLab=ty=>PLAB[ty]||"Other landmark",lmMark=ty=>PMARK[ty]||"L";
+const lmMe=()=>S.sess.id||S.sess.role;
+const lmVols=id=>S.staff.filter(w=>w.role==="chv"&&w.chwId===id).map(w=>w.id);
+function lmSees(l){const r=S.sess.role,me=lmMe();if(l.by===me||r==="admin"||r==="sup"||r==="fac")return true;return r==="chw"&&lmVols(me).includes(l.by);}
+function lmCanRemove(l){const r=S.sess.role,me=lmMe();return l.by===me||r==="admin"||(r==="chw"&&lmVols(me).includes(l.by));}
+const lmCanAdd=()=>["admin","sup","enum","chw","chv"].includes(S.sess.role);
+const lmList=()=>(S.lm||[]).filter(l=>!l.gone&&l.gps&&lmSees(l));
+/* for the map: [type, name, x, y] in the units of the map now shown */
+function lmPts(M){return lmList().map(l=>[l.ty,l.name,Math.round((l.gps.lon-M.bbox[1])*1e5),Math.round((l.gps.lat-M.bbox[0])*1e5),l.id]);}
+/* is this place inside the area the worker is responsible for? Returns "" or the reason why not. */
+function lmArea(g){const r=S.sess.role,me=lmMe();if(r!=="chw"&&r!=="chv")return "";
+  const ids=r==="chv"?[me]:lmVols(me).concat([me]),hs=S.hh.filter(h=>ids.includes(h.chvId)&&h.cen&&h.cen.gps&&!h.gone);if(!hs.length)return "";
+  let best=1e12;for(const h of hs){const p=bdM(h.cen.gps.lat,h.cen.gps.lon,g.lat,g.lon),d=Math.hypot(p[0],p[1]);if(d<best)best=d;}
+  return best<=LMNEAR+(g.acc||0)?"":"This place is about "+Math.round(best/10)*10+" m from the nearest household "+(r==="chv"?"of yours":"of your Care Group")+". A landmark is added by the person responsible for that area: "+(r==="chv"?"ask your CHW.":"ask the Administrator.");}
+function lmLocate(){const F=MAPUI.lm;if(!F)return;const again=()=>{if(MAPUI.lm===F&&UI.view==="cmap")gRender();};
+  if(!navigator.geolocation){F.msg="This tablet cannot give a location, so a landmark cannot be added from it.";return again();}
+  F.busy=true;F.msg="";again();
+  navigator.geolocation.getCurrentPosition(p=>{F.busy=false;const g={lat:+p.coords.latitude.toFixed(6),lon:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy),t:Date.now()};if(!F.gps||g.acc<=F.gps.acc)F.gps=g;again();},
+    e=>{F.busy=false;F.msg=e.code===1?"Location is switched off for this app. Allow it in the tablet's settings, then try again.":"No location found. Step outside, away from walls and roofs, and try again.";again();},
+    {enableHighAccuracy:true,timeout:30000,maximumAge:0});}
+function lmForm(){const F=MAPUI.lm,g=F.gps,why=g?lmArea(g):"";
+  let h='<div class="card" id="lmform"><h3>Add a landmark</h3><div class="do">Stand at the landmark: at its door or gate. The Register records where you are standing.</div>';
+  if(F.busy)h+='<div class="note">Finding your location… Stay where you are.</div>';
+  else if(g)h+='<div class="note '+(why?"bad":g.acc>CZ.poor?"warn":"good")+'">'+(why?esc(why):"Location found, accurate to about "+g.acc+" m."+(g.acc>CZ.poor?" That is poor. Step away from walls and roofs and tap Try again.":""))+"</div>";
+  if(F.msg)h+='<div class="note warn">'+esc(F.msg)+"</div>";
+  h+='<div class="q"><label class="t" for="lm_name">Name of the landmark</label><input id="lm_name" maxlength="60" placeholder="For example: St. Mark\'s School" value="'+esc(F.name||"")+'"></div>'+
+    '<div class="q"><label class="t" for="lm_ty">What kind of place is it?</label><select id="lm_ty"><option value="">Select here</option>'+PLAB.map((x,i)=>[x,i]).concat([["Other landmark",LMOTHER]]).map(o=>'<option value="'+o[1]+'"'+(F.ty===o[1]?" selected":"")+">"+esc(o[0])+"</option>").join("")+"</select></div>"+
+    (F.need?'<div class="note warn">'+esc(F.need)+"</div>":"")+
+    '<div class="row"><button class="pri" data-lm="save"'+(g&&!why&&!F.busy?"":" disabled")+'>Save the landmark</button><button data-lm="gps"'+(F.busy?" disabled":"")+">"+(g?"Try again":"Find my location")+'</button><button data-lm="cancel">Cancel</button></div></div>';
+  return h;}
+function lmCard(){const L=lmList(),can=lmCanAdd(),F=MAPUI.lm;if(!can&&!L.length)return "";
+  let h="";if(F)h+=lmForm();
+  h+='<div class="card"><h3>Landmarks added by workers</h3>'+(L.length?'<div class="tblwrap"><table><tr><th>Landmark</th><th>Kind</th><th>Added by</th><th></th></tr>'+L.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(l=>"<tr><td><b>"+esc(l.name)+"</b></td><td>"+esc(lmLab(l.ty))+"</td><td>"+esc(l.byName||"")+'<div class="small muted">'+esc(l.d||"")+'</div></td><td class="n" style="white-space:nowrap"><button data-lm="show" data-id="'+l.id+'">Show</button>'+(lmCanRemove(l)?' <button data-lm="del" data-id="'+l.id+'">Remove</button>':"")+"</td></tr>").join("")+"</table></div>":'<p class="muted">None yet.</p>')+
+    (can&&!F?'<div class="row"><button class="pri" data-lm="add">Add a landmark</button></div><p class="small muted">For a clinic, school, church, mosque, market, meeting site or other place that people know and that the map does not show. '+({admin:"You can add one anywhere.",sup:"You can add one anywhere.",enum:"You can add one anywhere you work.",chw:"You can add one in your Care Group area.",chv:"You can add one near your own households."})[S.sess.role]+" On the map it has an orange ring.</p>":"")+"</div>";
+  return h;}
+function lmStart(){MAPUI.lm={gps:null,busy:false,msg:"",name:"",ty:null,need:""};if(UI.view!=="cmap")go("cmap");else gRender();lmLocate();setTimeout(()=>{const e=document.getElementById("lmform");if(e)e.scrollIntoView({block:"start"});},60);}
+if(typeof document!=="undefined"){
+  document.addEventListener("input",e=>{const F=MAPUI.lm;if(!F)return;if(e.target.id==="lm_name")F.name=e.target.value;if(e.target.id==="lm_ty")F.ty=e.target.value===""?null:+e.target.value;});
+  document.addEventListener("click",e=>{const b=e.target.closest("[data-lm]");if(!b)return;const A=b.dataset.lm,F=MAPUI.lm,y=window.scrollY,again=()=>{gRender();window.scrollTo(0,y);};
+    if(A==="add"){if(lmCanAdd())lmStart();return;}
+    if(A==="cancel"){MAPUI.lm=null;return again();}
+    if(A==="gps")return lmLocate();
+    if(A==="save"){if(!F||!F.gps||!lmCanAdd()||lmArea(F.gps))return;const name=(F.name||"").replace(/\s+/g," ").trim();
+      if(name.length<2||F.ty===null){F.need=name.length<2?"Type the name of the landmark.":"Choose what kind of place it is.";return again();}
+      const who=by("staff",S.sess.id)||(S.auth&&S.auth.worker)||{};
+      put("lm",{id:uid("lm"),by:lmMe(),byName:who.name||({admin:"Administrator",sup:"Supervisor"})[S.sess.role]||"",role:S.sess.role,name:name.slice(0,60),ty:F.ty,gps:F.gps,d:TODAY});
+      MAPUI.lm=null;MAPUI.note=["The landmark "+name+" is on the map.","good"];return again();}
+    if(A==="show"){const l=by("lm",b.dataset.id),M=MAPS.cur,st=MV.cmap,cv=document.getElementById("cmap");if(!l||!M||!st||!cv)return;mapPrep(M);st.cx=(l.gps.lon-M.bbox[1])*1e5*M._kx;st.cy=(l.gps.lat-M.bbox[0])*1e5;st.k=Math.max(st.k,2.2);again();cv.scrollIntoView({block:"center"});return;}
+    if(A==="del"){const l=by("lm",b.dataset.id);if(!l||!lmCanRemove(l)||!confirm("Remove the landmark "+l.name+" from the map?"))return;l.gone=1;put("lm",l);return again();}});}
 /* ---------- counselling pages ----------
    One page for each practice the visit form asks about: a picture, an opening question, the messages and a commitment to ask for.
    The pictures come from Care Group flip charts published on caregroupinfo.org (see CPCREDIT). The messages were rewritten for

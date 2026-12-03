@@ -67,7 +67,8 @@ function mapPrep(M){if(M._g)return;const g=new Map(),C=500;M._c=C;M._kx=Math.cos
   M._w=(M.bbox[3]-M.bbox[1])*1e5;M._h=(M.bbox[2]-M.bbox[0])*1e5;
   M._rn=M.r.filter(r=>r[1]).sort((a,b)=>a[0]-b[0]);M._ps=(M.p||[]).slice().sort((a,b)=>PPRI[a[0]]-PPRI[b[0]]);}
 const RSTY=[[7,"#f3c98b"],[6,"#f6d9a3"],[5,"#f9e7b8"],[4,"#ffffff"],[3,"#ffffff"],[3,"#ffffff"],[3,"#ffffff"],[2,"#ffffff"],[2,"#ece7dc"],[1,"#c9b8a0"],[1,"#c9b8a0"],[1,"#c9b8a0"],[1,"#d8cdb8"]];
-function mapDraw(cv,M,items,sel){mapPrep(M);const st=MV[cv.id],dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+function mapDraw(cv,M,items,sel){mapPrep(M);const st=MV[cv.id];if(!st)return;   // a drawing asked for just before the page changed
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
   if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
   const c=cv.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle="#f4f1ea";c.fillRect(0,0,W,H);
   const kx=M._kx,k=st.k,X=x=>(x*kx-st.cx)*k+W/2,Y=y=>H/2-(y-st.cy)*k,x0=(st.cx-W/2/k)/kx,x1=(st.cx+W/2/k)/kx,y0=st.cy-H/2/k,y1=st.cy+H/2/k;
@@ -87,6 +88,11 @@ function mapDraw(cv,M,items,sel){mapPrep(M);const st=MV[cv.id],dpr=window.device
   // landmarks and street names, when the map is zoomed in enough to read them. A name is left out where it would cover another.
   {const FT="system-ui,sans-serif",boxes=[],free=(x,y,w,h)=>{for(const b of boxes)if(x<b[0]+b[2]&&x+w>b[0]&&y<b[1]+b[3]&&y+h>b[1])return false;boxes.push([x,y,w,h]);return true;};
    c.textBaseline="middle";
+   // landmarks added by the workers: an orange ring at every zoom, the name once the map is zoomed in a little
+   if(typeof lmPts==="function")for(const q of lmPts(M)){const x=X(q[2]),y=Y(q[3]);if(x<-10||x>W+10||y<-10||y>H+10)continue;const mk=lmMark(q[0]);
+     c.beginPath();c.arc(x,y,8,0,6.3);c.fillStyle="#fff";c.fill();c.lineWidth=2.2;c.strokeStyle="#c2570a";c.stroke();
+     c.fillStyle="#7a3606";c.textAlign="center";c.font="700 "+(mk.length>1?8:10)+"px "+FT;c.fillText(mk,x,y+.5);
+     if(k>=.45){c.font="600 11px "+FT;const tw=c.measureText(q[1]).width;if(free(x-9,y-9,tw+24,18)){c.textAlign="left";c.lineWidth=3;c.strokeStyle="rgba(255,255,255,.9)";c.strokeText(q[1],x+11,y);c.fillStyle="#7a3606";c.fillText(q[1],x+11,y);}}}
    if(k>=.7)for(const q of M._ps){if(PPRI[q[0]]>=4&&k<1.2)continue;const x=X(q[2]),y=Y(q[3]);if(x<-10||x>W+10||y<-10||y>H+10)continue;
      const lab=q[1]||PLAB[q[0]];c.font="600 11px "+FT;const tw=c.measureText(lab).width;if(!free(x-9,y-9,tw+24,18))continue;
      c.beginPath();c.arc(x,y,7.5,0,6.3);c.fillStyle="#fff";c.fill();c.lineWidth=1.4;c.strokeStyle="#4a3f7a";c.stroke();

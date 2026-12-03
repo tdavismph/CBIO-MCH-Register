@@ -253,12 +253,15 @@ begin
       if not (me.role in ('admin', 'sup') or (me.role = 'chw' and exists (select 1 from public.cbio_workers w where w.id = v_cgv and w.chw_id = me.id))) then k := k + 1; continue; end if;
       select coalesce(w.chw_id, w.id) into v_chw from public.cbio_workers w where w.id = v_cgv;
       if v_chw is null then k := k + 1; continue; end if;
+    elsif me.role = 'sup' and r->>'ty' = 'lm' then   -- a supervisor's own landmark (build 0.32)
+      if v_cgv is distinct from me.id then k := k + 1; continue; end if;
+      v_chw := null;
     elsif me.role in ('sup', 'fac') then   -- a supervisor or facility staff: referrals only (follow-up, arrival, counter-referral, closing)
       if r->>'ty' is distinct from 'r' then k := k + 1; continue; end if;
       select coalesce(w.chw_id, w.id) into v_chw from public.cbio_workers w where w.id = v_cgv;
       if v_chw is null then k := k + 1; continue; end if;
     elsif me.role = 'enum' then   -- an enumerator pair: census households of its own, until the administrator gives them to a volunteer; k = KPC interview (build 0.20)
-      if v_cgv is distinct from me.id or r->>'ty' not in ('hh','w','c','d','cen','k') then k := k + 1; continue; end if;
+      if v_cgv is distinct from me.id or r->>'ty' not in ('hh','w','c','d','cen','k','lm') then k := k + 1; continue; end if;
       v_chw := null;
     elsif me.role = 'chv' then
       if v_cgv is distinct from me.id then k := k + 1; continue; end if;
@@ -271,7 +274,9 @@ begin
     end if;
     select w.prog into v_prog from public.cbio_workers w where w.id = v_cgv;
     if me.role in ('admin', 'sup', 'fac') and me.prog is not null and v_prog is distinct from me.prog then k := k + 1; continue; end if;
-    if coalesce(r->>'id', '') = '' or r->>'ty' not in ('hh','w','c','v','r','d','cen','q','k','ks') then k := k + 1; continue; end if;
+    if coalesce(r->>'id', '') = '' or r->>'ty' not in ('hh','w','c','v','r','d','cen','q','k','ks','lm') then k := k + 1; continue; end if;
+    -- a landmark (build 0.32) belongs to the worker who added it: a worker sends only her own, a CHW also her volunteers' (to remove one), the administrator any
+    if r->>'ty' = 'lm' and me.role not in ('admin', 'chw') and v_cgv is distinct from me.id then k := k + 1; continue; end if;
     if r->>'ty' = 'ks' and me.role <> 'admin' then k := k + 1; continue; end if;   -- only the administrator draws a KPC sample (build 0.21)
     if r->>'ty' = 'k' and me.role not in ('enum', 'admin') then k := k + 1; continue; end if;   -- only Enumerators record KPC interviews (build 0.20)
     insert into public.cbio_records as t (id, ty, cgv, chw, prog, body, u, updated_by)
@@ -300,6 +305,7 @@ begin
            where t.seq > p_since
              and ((me.role = 'admin' and (me.prog is null or t.prog is not distinct from me.prog)) or (me.role = 'chw' and t.chw = me.id) or (me.role = 'chv' and t.cgv = me.id)
                   or (me.role = 'enum' and t.cgv = me.id)
+                  or (t.ty = 'lm' and t.cgv = me.id)   -- a worker's own landmarks (build 0.32)
                   -- a supervisor and facility staff read the programme's records, or only those of the CHWs linked to them when any are (build 0.22);
                   -- KPC interviews always reach supervisors, because that report is for the whole programme. They write only QIVCs (supervisor) and referrals.
                   or (me.role in ('sup', 'fac') and (me.prog is null or t.prog is not distinct from me.prog)
@@ -402,7 +408,7 @@ begin
     into out_
     from (select t.*, (('x' || substr(md5(v_salt || coalesce(t.body->>'hhId', case when t.ty = 'hh' then t.id end,
                          (select p.body->>'hhId' from public.cbio_records p where p.id = t.body->>'subj'), t.id)), 1, 6))::bit(24)::int % 29) - 14 as shift
-            from public.cbio_records t where t.seq > p_since order by t.seq limit 1000) q;
+            from public.cbio_records t where t.seq > p_since and t.ty <> 'lm' order by t.seq limit 1000) q;   -- landmarks are named places with a location: they stay in the country database
   return out_ || jsonb_build_object(
     'programmes', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'partner', partner, 'country', country)), '[]'::jsonb) from public.cbio_programmes),
     'workers', (select coalesce(jsonb_agg(jsonb_build_object('id', substr(md5(v_salt || w.id), 1, 16), 'role', w.role,
