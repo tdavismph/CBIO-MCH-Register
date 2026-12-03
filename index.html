@@ -1663,7 +1663,7 @@ function setKpc(){const K=KPC(),adm=S.sess.role==="admin",dis=adm?"":" disabled"
 const ord=n=>n%10===1&&n%100!==11?"st":n%10===2&&n%100!==12?"nd":n%10===3&&n%100!==13?"rd":"th";
 function vSet(){
   let h="<h1>"+esc(t("Settings"))+'</h1><div class="card"><h3>'+esc(t("Languages on this tablet"))+'</h3><div class="row">'+Object.keys(LANGS).map(k=>'<span class="chip good">'+esc(LANGS[k].name)+"</span>").join("")+"</div>"+
-    '<div class="row"><input id="newlang" class="grow" placeholder="'+esc(t("Type a language name"))+'" list="lgs"><datalist id="lgs">'+["French","Portuguese","Spanish","Haitian Creole","Luo","Kikuyu","Somali","Amharic","Hausa","Twi","Ewe","Arabic","Hindi","Bengali","K'iche'","Quechua"].map(x=>"<option>"+x+"</option>").join("")+'</datalist><button class="pri" data-act="getlang">'+esc(t("Download"))+'</button></div><p class="small muted" id="langmsg">A new language needs a connection once. It is then stored on this tablet and works offline.</p></div>';
+    '<p class="small muted">English and Kiswahili are on this tablet and work with no connection. Another language is added in a new build, after a translator who speaks it has reviewed the text.</p></div>';
   const adm=S.sess.role==="admin",sw=(k,label,on)=>'<label class="row" style="gap:10px;align-items:flex-start;margin-block:10px;flex-wrap:nowrap"><input type="checkbox" data-opt="'+k+'"'+(on?" checked":"")+(adm?"":" disabled")+' style="width:22px;height:22px;flex:none;margin:0"> <span style="flex:1;min-width:0">'+label+"</span></label>";
   h+='<div class="card"><h3>Area settings ('+S.cfg.country+")</h3>"+sw("malaria","<b>Malaria-endemic area.</b> When this is off, the questions on treated nets and on malaria testing for fever are not asked, and nets are left out of the lives-saved model.",S.cfg.malaria!==false)+
     sw("mv","<b>Malaria vaccine</b> is in the immunization schedule here.",!!S.cfg.mv)+sw("yf","<b>Yellow fever vaccine</b> is in the immunization schedule here.",!!S.cfg.yf)+(adm?"":'<p class="small muted">Only the administrator can change these.</p>')+"</div>";
@@ -1678,7 +1678,7 @@ function vSet(){
   h+=exSwitch();
   if(["admin","sup"].includes(S.sess.role))h+=setKpc();
   if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included)</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
-  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.27.1. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
+  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.27.2. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
   return h;}
 
 /* >>> src/geo (do not edit here; edit src/geo_core.js, src/geo_mch.js and src/pages.js, then run build.py) >>> */
@@ -2658,7 +2658,6 @@ document.addEventListener("click",e=>{
   if(A==="resetcfg"){const pl=S.cfg.plan,ns=S.cfg.ngSize,cs=S.cfg.cgSize;S.cfg=clone(CFGS[S.cfg.country]||DEFAULT_CFG);if(pl)S.cfg.plan=pl;if(ns)S.cfg.ngSize=ns;if(cs)S.cfg.cgSize=cs;if(curProg())curProg().cfg=S.cfg;save();pushCfg();return render();}
   if(A==="copycsv"){const I=indicators(people(S.hh)),csv="group,indicator,numerator,denominator,percent\n"+I.map(i=>[i.g,i.label,i.n,i.d,pct(i.n,i.d)??""].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\n");
     const ok=()=>$("#copymsg").textContent="Copied";try{navigator.clipboard.writeText(csv).then(ok,()=>$("#copymsg").textContent="Copy is blocked here");}catch(err){$("#copymsg").textContent="Copy is blocked here";}return;}
-  if(A==="getlang")return getLang(val("newlang"));
 });
 function keep(){const y=window.scrollY;stash();render();window.scrollTo(0,y);}
 function stash(){UI.f=UI.f||{};document.querySelectorAll("#app input[id^=f_],#app textarea[id^=f_],#app select[id^=f_]").forEach(e=>{UI.f.keep=UI.f.keep||{};UI.f.keep[e.id]=e.value;});}
@@ -2682,22 +2681,6 @@ document.addEventListener("change",e=>{const el=e.target,d=el.dataset;
   if(d.cfg){const path=d.cfg.split("."),v=+el.value;if(isNaN(v))return;let o=S.cfg;for(let i=0;i<path.length-1;i++)o=o[path[i]];o[path[path.length-1]]=v;save();pushCfg();const y=window.scrollY;render();window.scrollTo(0,y);}});
 addEventListener("online",()=>{renderBar();sync();});addEventListener("offline",renderBar);
 
-/* ---------- language download (needs a connection once, then cached) ---------- */
-async function getLang(name){
-  const msg=$("#langmsg");if(!name)return;
-  if(!navigator.onLine){msg.textContent="No connection. Connect once to download a language.";return;}
-  let sample=null;try{sample=window.claude&&window.claude.use?await window.claude.use("sample"):null;}catch(e){}
-  if(!sample){msg.textContent="More languages become available once the server is connected (next stage).";return;}
-  const keys=Object.keys(SW),out={},CH=70;msg.textContent="Downloading "+name+"…";
-  try{for(let i=0;i<keys.length;i+=CH){const part=keys.slice(i,i+CH);
-      const r=await sample.json("Translate each string in this JSON array from English into "+name+" for community health workers using a tablet app about maternal and child health home visits in East Africa. Use plain, common words. Keep abbreviations such as ORS, MUAC, CHW, HIV, DALY unchanged. Reply with only a JSON array of the translated strings, same length and order.\n\n"+JSON.stringify(part),{modelTier:"default"});
-      if(!Array.isArray(r)||r.length!==part.length)throw {code:"invalid_json"};part.forEach((k,j)=>out[k]=String(r[j]));
-      msg.textContent="Downloading "+name+"… "+Math.min(100,Math.round(100*(i+CH)/keys.length))+"%";}
-    const code="x_"+name.toLowerCase().replace(/[^a-z]/g,"").slice(0,12);LANGS[code]={name,d:out};
-    const L={};for(const k in LANGS)if(k!=="en"&&k!=="sw")L[k]=LANGS[k];IDB.set("langs",L);
-    lang=S.lang=code;save();render();
-  }catch(e){msg.textContent=e&&e.code==="not_granted"?"Permission to translate was not given.":"The download did not finish. Try again when the connection is stable.";}
-}
 
 /* ---------- start ---------- */
 (async()=>{
