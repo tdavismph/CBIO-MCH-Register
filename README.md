@@ -2,7 +2,13 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.30.1** (a first draft of Krio for the Sierra Leone example; in example mode a language added by hand can be removed; no SQL to run)
+**Status: pilot build 0.31** (Record death form asks for the date of death and records nothing by default; the IGHA view lists indicators with one row for each country; no SQL to run)
+
+**New in build 0.31.**
+- **Record death and Verbal autopsy.** The first date is labelled "Today's date". A new question, "Date of death", has two boxes for a family that does not know the date: "Unknown, but within the last week" and "Unknown, but more than a week ago". The death record keeps the day it was recorded (`rep`) and, when the date was unknown, which box was ticked (`dk`); its date is then taken as 3 days, or 14 days, before the day it was recorded, and never before the child's birth. "Probable cause" is now "Suspected cause", and its list starts at "Select here". "Problems with home care or follow-up after treatment" has a third answer, "Not applicable" (stored as 2). Nothing is recorded by default any more: Save marks in red the date of death, the place, each delay, the home care question and the suspected cause until each has an answer. A verbal autopsy no longer replaces the place recorded earlier when the place is not touched again.
+- **IGHA view.** A list of countries with boxes, and a box for all countries, stands above Period; the three sections show only the countries ticked. Section 3 shows each indicator's name on one row and one row for each country under it, so that any number of countries fits the width of a tablet.
+
+Earlier: **pilot build 0.30.1** (a first draft of Krio for the Sierra Leone example; in example mode a language added by hand can be removed; no SQL to run)
 
 **New in build 0.30: Krio drafts.** The Sierra Leone example programme offers Krio in the language list. All 345 lines of buttons, menus and questions and all 194 lines of the counselling pages have a first draft in Krio, written without review by a Krio speaker and labelled as a draft. Both sets are On for Krio from the start, so that the drafts can be shown; a Translator or the Administrator can overwrite any line, or switch a set Off, on the Translations tab. Krio is offered only to a programme that lists it (`langs`), so the Kenya example and live programmes are unchanged.
 
