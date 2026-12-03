@@ -2,7 +2,7 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.28** (a Translator, and translations kept on the server; run `server/update-0.28.sql` once)
+**Status: pilot build 0.28.1** (a Translator, and translations kept on the server; run `server/update-0.28.sql` once)
 
 **New in build 0.28: a Translator, and translations kept on the server.** A new kind of worker, the Translator, is added by an Administrator on the Workers page. The Translator and the Administrator have a Translations tab. Two sets of text can be translated: the buttons, menus and questions of the forms (345 lines, already in Kiswahili), and the counselling pages (194 lines, mostly not yet in Kiswahili). Each language has an On/Off switch for each set and a Reviewed switch; while a set is Off, only the Translator and the Administrator see the translation, to check it. A language that is not built in is added by typing its name. A change is saved when the box is left, kept on the server with the name of the person and the date, and reaches every tablet of the programme at its next sync; with no connection it waits on the tablet. An emptied box brings back the built-in text. Translations are kept by programme. On a counselling page shown in another language the English stays in small letters under each line. A Translator receives no household, person, visit or survey record. Reports, the Model and Indicators pages, the census form and the administrator's pages are not yet translatable.
 
