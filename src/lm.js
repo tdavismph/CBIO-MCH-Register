@@ -3,14 +3,18 @@
    keeps the place with a name and a type. Each landmark is a record (type "lm") that belongs to the worker who added it:
      who may add: Administrator and Supervisor anywhere; a census pair anywhere (the census is still finding the houses);
                   a CHW within LMNEAR metres of a household of her Care Group; a volunteer within LMNEAR metres of one of her households.
-     who sees it: the worker who added it, and those above: the CHW sees her volunteers', the Supervisor and the Administrator see all.
+     who sees it: the worker who added it; those above (the CHW sees her volunteers', the Supervisor and the Administrator see all);
+                  and those below (everyone sees the Administrator's and a Supervisor's, a volunteer sees her CHW's).
      who removes: the worker who added it; a CHW also her volunteers'; the Administrator any.
    A removed landmark is kept as a record marked gone, so that the removal reaches the other tablets. */
-const LMNEAR=300,LMOTHER=17;
+const LMNEAR=500,LMOTHER=17;
 const lmLab=ty=>PLAB[ty]||"Other landmark",lmMark=ty=>PMARK[ty]||"L";
 const lmMe=()=>S.sess.id||S.sess.role;
 const lmVols=id=>S.staff.filter(w=>w.role==="chv"&&w.chwId===id).map(w=>w.id);
-function lmSees(l){const r=S.sess.role,me=lmMe();if(l.by===me||r==="admin"||r==="sup"||r==="fac")return true;return r==="chw"&&lmVols(me).includes(l.by);}
+function lmSees(l){const r=S.sess.role,me=lmMe();if(l.by===me||r==="admin"||r==="sup"||r==="fac")return true;
+  if(l.role==="admin"||l.role==="sup")return true;                       // down: the Administrator's and a Supervisor's reach everyone
+  if(r==="chv"){const w=by("staff",me);return !!w&&w.chwId===l.by;}      // down: a volunteer sees her CHW's
+  return r==="chw"&&lmVols(me).includes(l.by);}                          // up: a CHW sees her volunteers'
 function lmCanRemove(l){const r=S.sess.role,me=lmMe();return l.by===me||r==="admin"||(r==="chw"&&lmVols(me).includes(l.by));}
 const lmCanAdd=()=>["admin","sup","enum","chw","chv"].includes(S.sess.role);
 const lmList=()=>(S.lm||[]).filter(l=>!l.gone&&l.gps&&lmSees(l));

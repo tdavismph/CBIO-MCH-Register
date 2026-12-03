@@ -2,6 +2,7 @@
 -- Run once in the Supabase SQL editor of the cbio-home-visit-register project. It can be run again without harm.
 -- A worker standing at a clinic, school, meeting site or other known place adds it to the map as a landmark (record type "lm").
 -- A landmark belongs to the worker who added it. She receives her own; her CHW, the Supervisor and the Administrator also receive it.
+-- Landmarks also go down: the Administrator's and a Supervisor's reach every worker of the programme, and a CHW's reach her volunteers.
 -- Landmarks are left out of the de-identified export. It changes no records and adds no table: three functions are replaced.
 
 -- Guard: stop at once if this is the CMD Register's database and not the CBIO+ MCH Register's.
@@ -79,6 +80,9 @@ begin
              and ((me.role = 'admin' and (me.prog is null or t.prog is not distinct from me.prog)) or (me.role = 'chw' and t.chw = me.id) or (me.role = 'chv' and t.cgv = me.id)
                   or (me.role = 'enum' and t.cgv = me.id)
                   or (t.ty = 'lm' and t.cgv = me.id)   -- a worker's own landmarks (build 0.32)
+                  -- landmarks also go down: the Administrator's and a Supervisor's reach every worker of the programme, a CHW's reach her volunteers
+                  or (t.ty = 'lm' and me.role in ('chw', 'chv', 'enum', 'sup') and (me.prog is null or t.prog is not distinct from me.prog)
+                      and (t.cgv = me.chw_id or exists (select 1 from public.cbio_workers a where a.id = t.cgv and a.role in ('admin', 'sup'))))
                   -- a supervisor and facility staff read the programme's records, or only those of the CHWs linked to them when any are (build 0.22);
                   -- KPC interviews always reach supervisors, because that report is for the whole programme. They write only QIVCs (supervisor) and referrals.
                   or (me.role in ('sup', 'fac') and (me.prog is null or t.prog is not distinct from me.prog)
