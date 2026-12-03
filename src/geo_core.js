@@ -49,10 +49,15 @@ function mapTrim(raw,bbox){const B=[],R=[],P=[];
 if(typeof module!=="undefined")module.exports={mapTrim,bboxKm2,RTYPES,PTYPES};
 
 /* the map now in use */
-const MAPS={cur:null,def:null,loading:false,v:"default"};
-function mapLoad(cb){if(MAPS.cur)return cb&&cb();if(MAPS.def){MAPS.cur=MAPS.def;return cb&&cb();}
-  if(MAPS.loading)return;MAPS.loading=true;const s=document.createElement("script");s.src="map/default.js?v=4";   // the number changes when the built-in map file changes, so that a stored older copy is not used
-  s.onload=()=>{MAPS.loading=false;MAPS.def=window.CBIO_MAP_DEFAULT;MAPS.cur=MAPS.cur||MAPS.def;cb&&cb();};s.onerror=()=>{MAPS.loading=false;MAPS.err=true;cb&&cb();};document.head.appendChild(s);}
+const MAPS={cur:null,defs:{},loading:"",v:"default"};
+/* The built-in map depends on the example programme (mapDefSpec, in this app's own file). MAPS.def is the built-in map of the programme now open. */
+Object.defineProperty(MAPS,"def",{get(){return MAPS.defs[mapDefSpec().k]||null;},set(M){MAPS.defs[mapDefSpec().k]=M;}});
+const mapBuiltIn=M=>!!M&&Object.keys(MAPS.defs).some(k=>MAPS.defs[k]===M);
+/* after a change of programme: a built-in map of another programme gives way to this programme's own; a map chosen by the Administrator stays */
+function mapOwn(){if(MAPS.cur&&MAPS.cur!==MAPS.def&&mapBuiltIn(MAPS.cur)){MAPS.cur=MAPS.def;if(typeof MV!=="undefined")delete MV.cmap;}}
+function mapLoad(cb){mapOwn();if(MAPS.cur)return cb&&cb();if(MAPS.def){MAPS.cur=MAPS.def;return cb&&cb();}
+  const d=mapDefSpec();if(MAPS.loading===d.k)return;MAPS.loading=d.k;const s=document.createElement("script");s.src=d.src;   // the number in the address changes when the built-in map file changes, so that a stored older copy is not used
+  s.onload=()=>{if(MAPS.loading===d.k)MAPS.loading="";MAPS.defs[d.k]=window[d.g];if(mapDefSpec().k===d.k)MAPS.cur=MAPS.cur||MAPS.def;cb&&cb();};s.onerror=()=>{if(MAPS.loading===d.k)MAPS.loading="";MAPS.err=true;cb&&cb();};document.head.appendChild(s);}
 const mapIsDefault=()=>!MAPS.cur||MAPS.cur===MAPS.def||!MAPS.cur.meta;
 
 /* drawing */
@@ -204,7 +209,7 @@ async function mapSync(){if(!live()||!S.auth||!S.auth.token)return;let info;try{
   if(!info||!info.v||info.v===MAPS.v)return;
   if(info.v==="default"){MAPS.v="default";IDB.set("map",null);if(MAPS.cur&&MAPS.cur!==MAPS.def){MAPS.cur=MAPS.def||null;delete MV.cmap;}return;}
   try{let txt="";for(let i=0;i<info.parts;i++){const p=await rpc("cbio_map_get",{p_token:S.auth.token,p_v:info.v,p_part:i});if(typeof p!=="string")return;txt+=p;}
-    const M=JSON.parse(txt);M.v=info.v;MAPS.cur=M;MAPS.v=info.v;IDB.set("map",mapBare(M));delete MV.cmap;if(UI.view==="cmap"&&!MAPMAPUI.mode)gRender();}catch(e){}}
+    const M=JSON.parse(txt);M.v=info.v;MAPS.cur=M;MAPS.v=info.v;IDB.set("map",mapBare(M));delete MV.cmap;if(UI.view==="cmap"&&!MAPUI.mode)gRender();}catch(e){}}
 async function mapBoot(){try{const M=IDB.db?await IDB.get("map"):null;if(M&&M.b){MAPS.cur=M;MAPS.v=M.v||"local";}}catch(e){}}
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const A=b.dataset.act;if(!A||!A.startsWith("map")||A==="mapz")return;if(S.sess.role!=="admin")return;const F=MAPUI.F;
   if(A==="maparea"){MAPUI.F={step:"pick",box:null,draw:false,msg:null,busy:false};MAPUI.mode="mapsel";return gRender();}
