@@ -2,7 +2,7 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.26.1.** This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
+**Status: pilot build 0.27.** This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
 
 ## What it does
 
@@ -14,6 +14,17 @@ A maternal and child health home visit register for Community Health Workers (CH
 - Modelled lives saved and DALYs averted (Lives Saved Tool method, simplified), measured mortality, coverage indicators
 - Administrator Reports page: programme summary (lives saved and DALYs averted to date), coverage for a chosen period beside the previous period and the baseline, mortality, worker activity, and action lists; each table downloads as a CSV file and the page prints or saves as a PDF
 - English and Swahili; works offline once opened
+
+## Changes in build 0.27
+
+- **Boundary of the project area.** On the Census map, the Supervisor or the Administrator marks points along the edge of the area where the programme works: by GPS while walking it ("Mark a point where I am standing"), or by touching the map. Points are joined in the order added; once the boundary is closed, a new point goes into the nearest stretch of the line. A point is removed by touching it and then "Remove this point". A programme may have several areas. The code is in `src/bound.js` (put into `index.html` by `build.py`).
+- The boundary shows as a red line on every map (broken until it is closed). Each tablet fetches it at every sync, so the Enumerator pairs can go on recording households while it is being set.
+- Once a boundary is closed, an Enumerator who records a house more than 15 m outside it is told to check with the supervisor. The house can still be recorded.
+- The Supervisor and the Administrator get a list of households outside the boundary (move the boundary, or mark the house "Not in the project": its record is kept, its square gets a cross, and it is left out when the Neighbor Groups are first set), and a count of map buildings inside the boundary with no census record within 15 m.
+- If two people change the boundary at the same moment, the server keeps the first change and the second person is told.
+- The IGHA and CBIO-IGH logos are in the bar that heads every page.
+- **Server change:** run `server/update-0.27.sql` once (or the whole of `setup.sql` again).
+- Tested against a local stand-in for the server (GPS and map points, closing, the Enumerator's warning, a change made offline and sent later, the two-editor case). Not tested on a real tablet or against the live Supabase project.
 
 ## Changes in build 0.26.1
 

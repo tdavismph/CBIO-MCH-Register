@@ -96,11 +96,15 @@ function mapDraw(cv,M,items,sel){mapPrep(M);const st=MV[cv.id],dpr=window.device
    c.textAlign="left";c.textBaseline="alphabetic";}
   // Neighbor Groups and Care Group areas
   if(st.ov&&PLAN.o)ngDraw(c,X,Y,k,M,st.ov,W,H);
+  // boundary of the project area
+  bdDraw(c,X,Y,M,st,W,H);
   // households
   const s=st.small?Math.max(3,Math.min(13,k*5)):Math.max(st.ov?5:9,Math.min(16,k*(st.ov?9:14))),hit=[];   // smaller squares where group outlines are drawn, so that the outlines and colours stay visible
   (items||[]).forEach(it=>{const x=X((it.lon-M.bbox[1])*1e5)+(it.dx||0)*s*.8,y=Y((it.lat-M.bbox[0])*1e5)+(it.dy||0)*s*.8;if(x<-20||x>W+20||y<-20||y>H+20)return;
     c.beginPath();c.rect(x-s/2,y-s/2,s,s);if(it.fill){c.fillStyle=it.fill;c.fill();}else{c.fillStyle="rgba(255,255,255,.75)";c.fill();}
-    c.lineWidth=it.id===sel?3.5:1.6;c.strokeStyle=it.id===sel?"#000":"#1d2a27";c.stroke();hit.push([x,y,it.id]);});
+    c.lineWidth=it.id===sel?3.5:1.6;c.strokeStyle=it.id===sel?"#000":"#1d2a27";c.stroke();
+    if(it.x){c.beginPath();c.moveTo(x-s/2,y-s/2);c.lineTo(x+s/2,y+s/2);c.moveTo(x+s/2,y-s/2);c.lineTo(x-s/2,y+s/2);c.lineWidth=1.6;c.strokeStyle="#1d2a27";c.stroke();}   // judged not in the project
+    hit.push([x,y,it.id]);});
   cv._hit=hit;if(st.ov&&PLAN.o)ngDraw(c,X,Y,k,M,st.ov,W,H,true);
   c.font="11px system-ui,sans-serif";const tw=c.measureText(mapCredit()).width;c.fillStyle="rgba(255,255,255,.85)";c.fillRect(W-tw-12,H-20,tw+12,20);c.fillStyle="#333";c.fillText(mapCredit(),W-tw-6,H-6);}
 function mapFit(id,M,items,W,H){mapPrep(M);let x0=0,x1=M._w,y0=0,y1=M._h;
@@ -217,7 +221,7 @@ const planBody=()=>({v:PLAN.v,st:PLAN.st,cst:PLAN.cst,by:PLAN.by,n:PLAN.n,o:PLAN
 function planApply(b){planReset();if(!b||!b.g)return;Object.assign(PLAN,{v:b.v||0,st:b.st||"none",cst:b.cst||"none",by:b.by||"elig",n:b.n||0,o:b.o||null,g:b.g||[],a:b.a||{},mv:b.mv||{},fx:b.fx||{},s:b.s||1,log:b.log||[]});}
 const ngIx=id=>PLAN.g.find(g=>g.id===id);
 const ngOn=()=>PLAN.st==="fixed";
-const ngHhs=()=>S.hh.filter(h=>h.cen&&h.cen.st==="done"&&h.cen.gps&&!(h.pend&&(h.pend.st==="no"||h.pend.adm||h.pend.to))&&!exDemo(h));
+const ngHhs=()=>S.hh.filter(h=>h.cen&&h.cen.st==="done"&&h.cen.gps&&!(h.pend&&(h.pend.st==="no"||h.pend.adm||h.pend.to))&&!exDemo(h)&&!(PLAN.st==="none"&&bdOut(h)));
 const ngOfH=h=>PLAN.asg?PLAN.asg[h.id]:h.ng;
 function ngMem(){const m=new Map(PLAN.g.map(g=>[g.id,{hs:[],a:0}]));for(const h of S.hh){const e=m.get(ngOfH(h));if(e&&!(h.pend&&h.pend.st==="no")){e.hs.push(h);e.a+=n35(h);}}return m;}
 const ngAdj=g=>[...new Set(g.nb.flat().filter(i=>i>=0))].map(i=>PLAN.g[i]).filter(Boolean);

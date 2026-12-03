@@ -38,7 +38,7 @@ function planTidy(){const s=S.sess;if(!live()||!["chv","chw","enum"].includes(s.
 /* ---------- location at the census ---------- */
 function gpsHtml(o){const g=o.gps;let h="";
   if(o.gpsBusy)h+='<p><span class="chip info">Finding the location… keep the tablet still, under open sky</span></p>';
-  else if(g)h+='<p><span class="chip '+(g.acc<=CZ.good?"good":g.acc<=CZ.poor?"warn":"bad")+'">Location saved, accurate to about '+Math.round(g.acc)+" m</span></p>"+
+  else if(g)h+='<p><span class="chip '+(g.acc<=CZ.good?"good":g.acc<=CZ.poor?"warn":"bad")+'">Location saved, accurate to about '+Math.round(g.acc)+" m</span></p>"+bdNote(g)+
     (g.acc>CZ.good?'<p class="small">'+(g.acc>CZ.poor?"<b>This is a poor fix.</b> ":"")+"For a better fix, step outside, away from walls and roofs, hold the tablet flat and still, and tap Try again. If it does not improve after two tries, carry on and describe the place well below.</p>":"");
   else if(o.gpsMsg)h+='<div class="note warn">'+esc(o.gpsMsg)+"</div>";
   return h+'<div class="row"><button class="'+(g?"":"pri")+'" data-act="czgps">'+(g?"Try again":"Record the location of this house")+"</button></div>";}
@@ -68,7 +68,7 @@ function czTarget(gps,cgvId){const s=S.sess;if(s.role==="enum"||!ngOn())return {
   return g.ca===s.id?{chv:g.ln,ng:g.id}:{chv:cgvId,pend:Object.assign(by0,{adm:true,ng:g.id})};}
 /* an Enumerator's pages */
 const czMine=()=>S.hh.filter(h=>h.chvId===S.sess.id&&h.cen);
-function czRow(h,btn){const c=h.cen;return '<div class="card"><div class="row"><div class="grow"><b>'+esc(h.head)+'</b><div class="small muted">'+c.d+(c.lm?" · "+esc(c.lm):"")+(c.cbTime?" · Best time: "+esc(c.cbTime):"")+(c.lang?" · Language: "+esc(c.lang):"")+(c.gps?"":" · no location")+'</div></div><span class="chip '+CST[c.st][1]+'">'+CST[c.st][0]+(c.st==="cb"&&c.why?": "+CZCB[c.why]:"")+"</span>"+(btn||"")+"</div></div>";}
+function czRow(h,btn){const c=h.cen;return '<div class="card"><div class="row"><div class="grow"><b>'+esc(h.head)+'</b><div class="small muted">'+c.d+(c.lm?" · "+esc(c.lm):"")+(c.cbTime?" · Best time: "+esc(c.cbTime):"")+(c.lang?" · Language: "+esc(c.lang):"")+(c.gps?"":" · no location")+'</div></div><span class="chip '+CST[c.st][1]+'">'+CST[c.st][0]+(c.st==="cb"&&c.why?": "+CZCB[c.why]:"")+"</span>"+(bdFar(c.gps)!=null?'<span class="chip warn">Outside the project area: ask the supervisor</span>':"")+(btn||"")+"</div></div>";}
 function vCzHome(){const hs=czMine(),n=st=>hs.filter(h=>h.cen.st===st).length,td=hs.filter(h=>h.cen.d===TODAY);
   return "<h1>Census</h1>"+(MAPUI.note?'<div class="note '+(MAPUI.note[1]||"")+'">'+esc(MAPUI.note[0])+"</div>":"")+'<div class="card"><div class="do">Visit every house in your block, one after another. At each door, tap the button and follow the steps. Record a house even when nobody is home, when the family refuses, or when nobody lives there.</div><div class="row"><button class="pri" style="min-height:64px;font-size:20px" data-act="cznew">Start a new household</button></div></div>'+
     '<div class="grid">'+[["Completed",n("done")],["To call back",n("cb")],["Refused",n("ref")],["Vacant, or not a home",n("vac")]].map(x=>'<div class="card"><h3>'+x[0]+'</h3><div class="big">'+x[1]+"</div></div>").join("")+"</div>"+
@@ -84,7 +84,7 @@ const mapWide=r=>["admin","sup","fac"].includes(r);
 function mapItems(){const out=[],seen={};
   for(const h of myHH()){const g=h.cen&&h.cen.gps;if(!g||(h.pend&&h.pend.st==="no"))continue;const st=h.cen.st,cls=st==="vac"?"vac":st!=="done"?"open":hhElig(h)?"elig":"none";
     const key=g.lat.toFixed(5)+","+g.lon.toFixed(5),n=seen[key]=(seen[key]||0)+1,a=n>1?(n-2)*2.4:0;
-    out.push({id:h.id,lat:g.lat,lon:g.lon,fill:cls==="open"?null:MCOL[cls],cls,dx:n>1?Math.cos(a)*(1+Math.floor((n-2)/6)):0,dy:n>1?Math.sin(a)*(1+Math.floor((n-2)/6)):0});}
+    out.push({id:h.id,lat:g.lat,lon:g.lon,x:bdOut(h),fill:cls==="open"?null:MCOL[cls],cls,dx:n>1?Math.cos(a)*(1+Math.floor((n-2)/6)):0,dy:n>1?Math.sin(a)*(1+Math.floor((n-2)/6)):0});}
   return out;}
 function ngOverlay(){const s=S.sess,r=s.role;if(!PLAN.o||!PLAN.g.length||!ngOn())return null;
   if(mapWide(r))return {g:PLAN.g};
@@ -99,10 +99,13 @@ function vCMap(){const r=S.sess.role,field=r==="chw"||r==="chv";let o="<h1>"+(fi
   const need=mapNeed("cmap");if(need)return o+need+(r==="admin"&&MAPS.err?mapAreaCard():"");
   const items=mapItems(),mine=myHH(),noLoc=mine.filter(h=>!(h.cen&&h.cen.gps)).length,M=MAPS.cur,outside=items.filter(i=>i.lat<M.bbox[0]||i.lat>M.bbox[2]||i.lon<M.bbox[1]||i.lon>M.bbox[3]).length;
   o+="<p class='muted'>"+items.length+" household"+(items.length===1?"":"s")+" with a location."+(noLoc?" "+noLoc+" recorded without a location, so not on the map.":"")+(outside?" "+outside+" lie outside the map area and are drawn on a blank background.":"")+" Tap a square to see whose house it is and how to find it.</p>";
-  o+=mapBox("cmap")+mapLegend()+ngLegend()+(field&&ngOverlay()?'<p class="small muted">The outline shows '+(r==="chv"?"your Neighbor Group":"the Neighbor Groups in your Care Group area")+".</p>":"")+'<div id="mapinfo"></div>';
+  if(MAPUI.bd&&!bdCan())MAPUI.bd=null;const bed=!!(MAPUI.bd&&MAPUI.bd.on);
+  if(bed)o+=bdCard();
+  o+=mapBox("cmap")+mapLegend()+bdLegend()+ngLegend()+(field&&ngOverlay()?'<p class="small muted">The outline shows '+(r==="chv"?"your Neighbor Group":"the Neighbor Groups in your Care Group area")+".</p>":"")+'<div id="mapinfo"></div>';
+  if(bdCan()&&!bed)o+=bdCard();
   if(r==="admin")o+=mapAreaCard();
   const key=S.sess.id+"|"+r+"|"+(S.pid||""),foc=UI.f&&UI.f.focus;if(MV.cmap&&MV.cmap.key!==key)delete MV.cmap;
-  setTimeout(()=>{mapMount("cmap",M,items,mapPick);const st=MV.cmap;if(!st)return;st.key=key;st.ov=ngOverlay();const cv=document.getElementById("cmap");
+  setTimeout(()=>{mapMount("cmap",M,items,bed?bdPick:mapPick);const st=MV.cmap;if(!st)return;st.key=key;st.ov=ngOverlay();st.bd=bed;st.bdMiss=MAPUI.bdShow&&bdCan()&&!bed?bdMissing(M).miss:null;if(bed)st.sel=null;const cv=document.getElementById("cmap");
     const it=foc&&items.find(i=>i.id===foc);if(it){UI.f.focus=null;mapPrep(M);st.cx=(it.lon-M.bbox[1])*1e5*M._kx;st.cy=(it.lat-M.bbox[0])*1e5;st.k=Math.max(st.k,2.2);st.sel=foc;mapPick(foc);}if(cv)mapDraw(cv,M,items,st.sel);},0);return o;}
 function mapPick(id){const el=document.getElementById("mapinfo");if(!el)return;if(!id){el.innerHTML="";return;}const h=by("hh",id),c=h.cen,r=S.sess.role,cv=by("staff",h.chvId)||{},g=h.ng&&ngIx(h.ng);
   const ps=r==="enum"?[]:S.w.filter(w=>w.hhId===id&&active(w)).map(w=>["w",w]).concat(S.c.filter(x=>x.hhId===id&&active(x)).map(x=>["c",x]));
