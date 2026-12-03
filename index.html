@@ -1688,7 +1688,7 @@ function vSet(){
   h+=exSwitch();
   if(["admin","sup"].includes(S.sess.role))h+=setKpc();
   if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included)</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
-  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.30. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
+  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.30.1. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
   return h;}
 
 /* >>> src/geo (do not edit here; edit src/geo_core.js, src/geo_mch.js and src/pages.js, then run build.py) >>> */
@@ -2609,7 +2609,8 @@ const trCan=()=>!!S.sess&&(S.sess.role==="admin"||S.sess.role==="tr");
 const trWho=()=>(S.auth&&S.auth.worker&&S.auth.worker.name)||(S.sess&&S.sess.role==="tr"?"Translator":"Administrator");
 /* the languages a programme can show: the built-in ones it allows, and those a Translator has added */
 function trCodes(){const cp=typeof curProg==="function"?curProg():null,okL=cp&&cp.langs,out=Object.keys(TRBUILT).filter(k=>okL?okL.includes(k):!TRBUILT[k].opt);   // opt: offered only to a programme that lists the language
-  for(const k in trRow().langs)if(!out.includes(k)&&trRow().langs[k].name)out.push(k);return out;}
+  const has=out.map(k=>TRBUILT[k].name.toLowerCase());   // a language added by hand under the name of a built-in one gives way to the built-in one
+  for(const k in trRow().langs)if(!out.includes(k)&&trRow().langs[k].name&&!has.includes(trRow().langs[k].name.toLowerCase()))out.push(k);return out;}
 const trName=l=>l==="en"?"English":(TRBUILT[l]&&TRBUILT[l].name)||trLg(l).name||l;
 const trShown=l=>l==="en"||(trCodes().includes(l)&&(trOnU(l)||trOnP(l)||trCan()));
 /* the header list of languages */
@@ -2659,7 +2660,8 @@ function vTrans(){if(!trCan())return "<h1>Translations</h1><p class='muted'>Only
   const codes=trCodes(),U=TRUSTR(),P=TRPSTR();if(!codes.includes(TRUI.l))TRUI.l=codes[0]||null;const l=TRUI.l;
   let o="<h1>Translations</h1><p class='muted'>The Register can be shown in other languages. Correct a line or write a new one here. The workers see the result after their tablets next sync.</p>"+'<div id="trnote" class="note"></div>'+
     '<div class="card"><h3>Language</h3>'+(codes.length?'<div class="seg">'+codes.map(c=>'<button data-trl="'+esc(c)+'" class="'+(c===l?"on":"")+'">'+esc(trName(c))+'<span class="pen">'+trCount(c,U)+" of "+U.length+" · "+trCount(c,P)+" of "+P.length+"</span></button>").join("")+"</div>":"<p class='muted'>No language yet. Add one below.</p>")+
-      (codes.length?'<p class="small muted">Under each name: lines done for buttons, menus and forms, then for the counselling pages.</p>':"")+'<div class="row"><input id="trnew" class="grow" placeholder="Name of a new language, for example Dholuo" maxlength="40"><button data-tradd="1">Add a language</button></div></div>';
+      (codes.length?'<p class="small muted">Under each name: lines done for buttons, menus and forms, then for the counselling pages.</p>':"")+'<div class="row"><input id="trnew" class="grow" placeholder="Name of a new language, for example Dholuo" maxlength="40"><button data-tradd="1">Add a language</button></div>'+
+      (l&&!TRBUILT[l]&&!live()?'<p style="margin-top:10px"><button data-trdel="1">Remove '+esc(trName(l))+'</button> <span class="small muted">Removes this language and every line written for it.</span></p>':"")+"</div>";
   if(!l){setTimeout(trNote,0);return o;}
   const nm=esc(trName(l)),sw=(flag,on)=>'<div class="seg"><button data-trflag="'+flag+'" data-v="1" class="'+(on?"on":"")+'">On</button><button data-trflag="'+flag+'" data-v="0" class="'+(on?"":"on")+'">Off</button></div>',dU=trCount(l,U),dP=trCount(l,P);
   o+='<div class="card"><h3>What is shown in '+nm+"</h3>"+
@@ -2684,13 +2686,14 @@ if(typeof document!=="undefined"){
   document.addEventListener("change",e=>{const el=e.target,d=el.dataset||{};
     if(d.trline!=null&&trCan()){const x=trAll()[+d.trline];if(!x)return;trEdit(TRUI.l,x.s,el.value);const v=trTxt(TRUI.l,x.s)||"";if(el.value.trim()!==v)el.value=v;const st=document.getElementById("trs"+d.trline);if(st)st.innerHTML=trStat(TRUI.l,x.s,+d.trline);trNote();}
     if("trp" in d){TRUI.pg=el.value;render();}});
-  document.addEventListener("click",e=>{const el=e.target.closest("[data-trl],[data-trflag],[data-trgo],[data-trmiss],[data-trrestore],[data-trset],[data-tradd]");if(!el||!trCan())return;const d=el.dataset,y=window.scrollY,again=()=>{render();window.scrollTo(0,y);};
+  document.addEventListener("click",e=>{const el=e.target.closest("[data-trl],[data-trflag],[data-trgo],[data-trmiss],[data-trrestore],[data-trset],[data-tradd],[data-trdel]");if(!el||!trCan())return;const d=el.dataset,y=window.scrollY,again=()=>{render();window.scrollTo(0,y);};
     if(d.trl){TRUI.l=d.trl;return again();}
     if(d.trflag){trFlag(TRUI.l,d.trflag,d.v==="1");return again();}
     if(d.trset){TRUI.set=d.trset;TRUI.pg=null;return again();}
     if("trgo" in d&&d.trgo){TRUI.pg=d.trgo;render();const c=document.querySelector(".trline");if(c)c.scrollIntoView({block:"start"});return;}
     if(d.trmiss){TRUI.miss=d.trmiss==="1";return again();}
     if(d.trrestore){const x=trAll()[+d.trrestore];if(x){trEdit(TRUI.l,x.s,"");again();}return;}
+    if(d.trdel){const c=TRUI.l;if(!c||TRBUILT[c]||live()||!confirm("Remove "+trName(c)+" and every line written for it?"))return;delete trRow().langs[c];delete trRow().pend[c];if(lang===c){lang="en";S.lang="en";}TRUI.l=null;save();return again();}
     if(d.tradd){const nm=(document.getElementById("trnew").value||"").replace(/\s+/g," ").trim().slice(0,40);if(nm.length<2)return;
       const code="x_"+nm.toLowerCase().replace(/[^a-z]/g,"").slice(0,12);if(code.length<4||trCodes().includes(code)||Object.values(TRBUILT).some(b=>b.name.toLowerCase()===nm.toLowerCase())){trMsg=["That language is already in the list.","warn"];return again();}
       trLg(code).name=nm;trLg(code).onu=false;trLg(code).onp=false;if(live()){Object.assign(trPend(code).flags,{name:nm,onu:false,onp:false});}save();trPush();TRUI.l=code;return again();}});}

@@ -2,7 +2,7 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.30** (a first draft of Krio for the Sierra Leone example; no SQL to run)
+**Status: pilot build 0.30.1** (a first draft of Krio for the Sierra Leone example; in example mode a language added by hand can be removed; no SQL to run)
 
 **New in build 0.30: Krio drafts.** The Sierra Leone example programme offers Krio in the language list. All 345 lines of buttons, menus and questions and all 194 lines of the counselling pages have a first draft in Krio, written without review by a Krio speaker and labelled as a draft. Both sets are On for Krio from the start, so that the drafts can be shown; a Translator or the Administrator can overwrite any line, or switch a set Off, on the Translations tab. Krio is offered only to a programme that lists it (`langs`), so the Kenya example and live programmes are unchanged.
 
