@@ -2,7 +2,9 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.27.2** (0.27 with the two logos kept on the first line of the bar at every width, and with the language Download button removed from Settings: it could not work on the published site, and a new language is added in a build after a translator has reviewed it). This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
+**Status: pilot build 0.27.3** (0.27.2 with the map Instructions (PDF) and the GeoJSON upload on the Choose a new map area screen itself)
+
+Earlier: **pilot build 0.27.2** (0.27 with the two logos kept on the first line of the bar at every width, and with the language Download button removed from Settings: it could not work on the published site, and a new language is added in a build after a translator has reviewed it). This repository continues the app formerly called the CBIO+ Home Visit Register (repository `cbio-home-visit-register`, last build 0.8.1). It uses the same Supabase database. Workers sign in with a name and PIN, records sync through a Supabase database, and each worker sees only her own households (a Care Group Volunteer), her Care Group (a CHW) or everything (the administrator). Use test data only until the hosting location and the data protection requirements are settled and the security has been independently reviewed.
 
 ## What it does
 
