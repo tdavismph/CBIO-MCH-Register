@@ -2,7 +2,7 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.31** (Record death form asks for the date of death and records nothing by default; the IGHA view lists indicators with one row for each country; no SQL to run)
+**Status: pilot build 0.31.1** (in example mode the IGHA list of countries shows all three example countries, and ticking one that is switched off builds its records; Record death form asks for the date of death and records nothing by default; the IGHA view lists indicators with one row for each country; no SQL to run)
 
 **New in build 0.31.**
 - **Record death and Verbal autopsy.** The first date is labelled "Today's date". A new question, "Date of death", has two boxes for a family that does not know the date: "Unknown, but within the last week" and "Unknown, but more than a week ago". The death record keeps the day it was recorded (`rep`) and, when the date was unknown, which box was ticked (`dk`); its date is then taken as 3 days, or 14 days, before the day it was recorded, and never before the child's birth. "Probable cause" is now "Suspected cause", and its list starts at "Select here". "Problems with home care or follow-up after treatment" has a third answer, "Not applicable" (stored as 2). Nothing is recorded by default any more: Save marks in red the date of death, the place, each delay, the home care question and the suspected cause until each has an answer. A verbal autopsy no longer replaces the place recorded earlier when the place is not touched again.
