@@ -5,7 +5,7 @@
      P: the counselling pages
    What is entered is kept on the server, one row for each programme (cbio_tr_set / cbio_tr_get), and on the tablet in S.trs.
    S.trs[key] = {v, langs:{code:{name, onu, onp, rev, revby, revat, d:{english:[text, who, date]}}}, pend:{code:{lines, flags}}} */
-const TRBUILT={sw:{name:"Kiswahili",d:SW}};
+const TRBUILT={sw:{name:"Kiswahili",d:SW},kri:{name:"Krio",d:KRI,onp:true,opt:true}};   // onp: the counselling pages are On until someone switches them Off
 const trKey=()=>S.pid||"_";
 const trRow=()=>{S.trs=S.trs||{};return S.trs[trKey()]||(S.trs[trKey()]={v:"",langs:{},pend:{}});};
 const trLg=l=>{const R=trRow();return R.langs[l]||(R.langs[l]={d:{}});};
@@ -14,12 +14,12 @@ const trOv=(l,s)=>{const x=trD(l)[s];return x&&x[0]?x:null;};
 const trBase=(l,s)=>(TRBUILT[l]&&TRBUILT[l].d[s])||null;
 const trTxt=(l,s)=>{const x=trOv(l,s);return x?x[0]:trBase(l,s);};
 const trOnU=l=>{const v=trLg(l).onu;return v===undefined?!!TRBUILT[l]:!!v;};
-const trOnP=l=>!!trLg(l).onp;
+const trOnP=l=>{const v=trLg(l).onp;return v===undefined?!!(TRBUILT[l]&&TRBUILT[l].onp):!!v;};
 const trRev=l=>!!trLg(l).rev;
 const trCan=()=>!!S.sess&&(S.sess.role==="admin"||S.sess.role==="tr");
 const trWho=()=>(S.auth&&S.auth.worker&&S.auth.worker.name)||(S.sess&&S.sess.role==="tr"?"Translator":"Administrator");
 /* the languages a programme can show: the built-in ones it allows, and those a Translator has added */
-function trCodes(){const cp=typeof curProg==="function"?curProg():null,okL=cp&&cp.langs,out=Object.keys(TRBUILT).filter(k=>!okL||okL.includes(k));
+function trCodes(){const cp=typeof curProg==="function"?curProg():null,okL=cp&&cp.langs,out=Object.keys(TRBUILT).filter(k=>okL?okL.includes(k):!TRBUILT[k].opt);   // opt: offered only to a programme that lists the language
   for(const k in trRow().langs)if(!out.includes(k)&&trRow().langs[k].name)out.push(k);return out;}
 const trName=l=>l==="en"?"English":(TRBUILT[l]&&TRBUILT[l].name)||trLg(l).name||l;
 const trShown=l=>l==="en"||(trCodes().includes(l)&&(trOnU(l)||trOnP(l)||trCan()));

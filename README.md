@@ -2,7 +2,11 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.29** (the Sierra Leone example has its own map, of part of Kenema town; no SQL to run)
+**Status: pilot build 0.30** (a first draft of Krio for the Sierra Leone example; no SQL to run)
+
+**New in build 0.30: Krio drafts.** The Sierra Leone example programme offers Krio in the language list. All 345 lines of buttons, menus and questions and all 194 lines of the counselling pages have a first draft in Krio, written without review by a Krio speaker and labelled as a draft. Both sets are On for Krio from the start, so that the drafts can be shown; a Translator or the Administrator can overwrite any line, or switch a set Off, on the Translations tab. Krio is offered only to a programme that lists it (`langs`), so the Kenya example and live programmes are unchanged.
+
+Earlier: **pilot build 0.29** (the Sierra Leone example has its own map, of part of Kenema town; no SQL to run)
 
 **New in build 0.29: a map for the Sierra Leone example.** The Sierra Leone example programme is now the "Kenema programme" (it was the "Bo programme"). It has its own built-in map, `map/kenema.js`: 2.3 square kilometres of Kenema town with 2,845 building outlines, 196 roads and paths (85 with a name) and 20 landmarks, all from OpenStreetMap (© OpenStreetMap contributors, ODbL). Its 1,920 example households each have a census location on a building of that map, in 16 Care Group areas of 12 Neighbor Groups, with a project boundary around them (about 1.1 square kilometres) and an example census pair with 14 households, as the Kenya example has. The built-in map shown in example mode follows the programme chosen; a map chosen by an Administrator still replaces it. The example Care Group areas are named after the 16 chiefdoms of Kenema District. Also corrected: after a tablet downloaded a newly chosen map during a sync, an open Census map page did not redraw until it was opened again.
 
