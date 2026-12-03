@@ -3,12 +3,17 @@
    Background: buildings, roads and landmarks from OpenStreetMap (© OpenStreetMap contributors, ODbL), trimmed to a compact form. */
 const RTYPES=["trunk","primary","secondary","tertiary","unclassified","residential","living_street","service","pedestrian","footway","path","steps","track"];
 const PTYPES=["mosque","church","worship","school","health","bank","market","toilets"];
-const PLAB=["Mosque","Church","Place of worship","School","Clinic or hospital","Bank","Market","Public toilet"],PMARK=["M","C","W","S","+","B","Mk","T"],PPRI=[1,1,1,2,0,4,3,5];
+const PLAB=["Mosque","Church","Place of worship","School","Clinic or hospital","Bank","Market","Public toilet","Pharmacy","Fuel station","Police station","Bus or lorry station","Water point","Community centre","Sports field","Hotel or guest house","Supermarket"],
+  PMARK=["M","C","W","S","+","B","Mk","T","Rx","F","P","Bs","Wt","Cc","Sp","H","Su"],PPRI=[1,1,1,2,0,4,3,5,2,3,2,3,4,3,5,5,5];   // PPRI: which is drawn first where two would overlap; 4 and 5 appear only when zoomed in closer
 function poiType(t){if(!t)return -1;const a=t.amenity;
   if(a==="place_of_worship"||t.building==="mosque"||t.building==="church")return t.religion==="muslim"||t.building==="mosque"?0:t.religion==="christian"||t.building==="church"?1:2;
   if(a==="school"||a==="kindergarten"||a==="college"||a==="university")return 3;
   if(a==="clinic"||a==="hospital"||a==="doctors"||t.healthcare==="clinic"||t.healthcare==="hospital"||t.healthcare==="centre")return 4;
-  if(a==="bank")return 5;if(a==="marketplace")return 6;if(a==="toilets")return 7;return -1;}
+  if(a==="bank")return 5;if(a==="marketplace")return 6;if(a==="toilets")return 7;
+  if(a==="pharmacy"||t.shop==="chemist"||t.healthcare==="pharmacy")return 8;if(a==="fuel")return 9;if(a==="police")return 10;if(a==="bus_station"||a==="taxi")return 11;
+  if(a==="drinking_water"||a==="water_point"||t.man_made==="water_well"||t.man_made==="water_tap")return 12;if(a==="community_centre"||a==="townhall"||a==="social_centre")return 13;
+  if(t.leisure==="stadium"||(t.leisure==="pitch"&&/soccer|football/.test(String(t.sport||""))))return 14;   // football fields only: tennis and basketball courts are too many
+  if(/^(hotel|guest_house|hostel|motel)$/.test(String(t.tourism||"")))return 15;if(t.shop==="supermarket")return 16;return -1;}
 const MAPMAX=25;          // largest map area, km2
 const MAPOSM="© OpenStreetMap contributors",mapCredit=()=>MAPOSM+(MAPS.cur&&MAPS.cur.ob?" · Building outlines: Google Open Buildings":"");
 const bboxKm2=b=>Math.abs((b[2]-b[0])*111.32*(b[3]-b[1])*111.32*Math.cos((b[0]+b[2])/2*Math.PI/180));
@@ -77,7 +82,7 @@ function mapDraw(cv,M,items,sel){mapPrep(M);const st=MV[cv.id],dpr=window.device
   // landmarks and street names, when the map is zoomed in enough to read them. A name is left out where it would cover another.
   {const FT="system-ui,sans-serif",boxes=[],free=(x,y,w,h)=>{for(const b of boxes)if(x<b[0]+b[2]&&x+w>b[0]&&y<b[1]+b[3]&&y+h>b[1])return false;boxes.push([x,y,w,h]);return true;};
    c.textBaseline="middle";
-   if(k>=.7)for(const q of M._ps){if(q[0]>=5&&k<1.2)continue;const x=X(q[2]),y=Y(q[3]);if(x<-10||x>W+10||y<-10||y>H+10)continue;
+   if(k>=.7)for(const q of M._ps){if(PPRI[q[0]]>=4&&k<1.2)continue;const x=X(q[2]),y=Y(q[3]);if(x<-10||x>W+10||y<-10||y>H+10)continue;
      const lab=q[1]||PLAB[q[0]];c.font="600 11px "+FT;const tw=c.measureText(lab).width;if(!free(x-9,y-9,tw+24,18))continue;
      c.beginPath();c.arc(x,y,7.5,0,6.3);c.fillStyle="#fff";c.fill();c.lineWidth=1.4;c.strokeStyle="#4a3f7a";c.stroke();
      c.fillStyle="#3d3266";c.textAlign="center";c.font="700 "+(PMARK[q[0]].length>1?8:10)+"px "+FT;c.fillText(PMARK[q[0]],x,y+.5);
@@ -129,8 +134,10 @@ if(typeof document!=="undefined")document.addEventListener("click",e=>{const b=e
 const OVERPASS=["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 const MAPPIECE=350000;    // characters in one piece sent to the server
 const MAPFEW=20;          // fewer buildings than this per km2: warn that coverage may be poor
-const MAPPOI='["amenity"~"^(place_of_worship|school|kindergarten|college|university|clinic|hospital|doctors|bank|marketplace|toilets)$"]';   // landmarks, as points or as outlines
-const mapQuery=b=>"[out:json][timeout:90];(way[\"building\"]("+b.join(",")+");way[\"highway\"]("+b.join(",")+");node"+MAPPOI+"("+b.join(",")+");way"+MAPPOI+"("+b.join(",")+"););out geom;";
+const MAPPOI=['["amenity"~"^(place_of_worship|school|kindergarten|college|university|clinic|hospital|doctors|bank|marketplace|toilets|pharmacy|fuel|police|bus_station|taxi|drinking_water|water_point|community_centre|townhall|social_centre)$"]',
+  '["shop"~"^(chemist|supermarket)$"]','["man_made"~"^(water_well|water_tap)$"]','["leisure"="stadium"]','["leisure"="pitch"]["sport"~"soccer|football"]','["tourism"~"^(hotel|guest_house|hostel|motel)$"]'];   // landmarks, as points or as outlines
+const mapQueryFor=bb=>"[out:json][timeout:90];\n(\n  way[\"building\"]("+bb+");\n  way[\"highway\"]("+bb+");\n"+MAPPOI.map(f=>"  node"+f+"("+bb+");\n  way"+f+"("+bb+");\n").join("")+");\nout geom;";
+const mapQuery=b=>mapQueryFor(b.join(","));
 const mapMetaTxt=M=>M&&M.meta?"Chosen by "+esc(M.meta.by||"")+" on "+esc(new Date(M.meta.at).toLocaleString())+" ("+(M.meta.src==="file"?"from an uploaded file":"fetched from OpenStreetMap")+")":"The built-in map of "+MAPDEF.name+"";
 function mapAreaCard(){const M=MAPS.cur;
   return '<div class="card"><h3>Census map area</h3>'+(M?"<p><b>"+(mapIsDefault()?"Built-in map: "+MAPDEF.name+"":"Map chosen for this project")+"</b></p><p class='small'>"+mapMetaTxt(M)+". About "+bboxKm2(M.bbox).toFixed(1)+" square kilometres, "+M.nb.toLocaleString()+" buildings and "+M.nr.toLocaleString()+" roads and paths, "+M.r.filter(r=>r[1]).length.toLocaleString()+" of them with a name, and "+(M.p||[]).length.toLocaleString()+" landmarks. Corners: "+M.bbox[0].toFixed(4)+", "+M.bbox[1].toFixed(4)+" to "+M.bbox[2].toFixed(4)+", "+M.bbox[3].toFixed(4)+".</p>":"")+
@@ -148,10 +155,10 @@ function vMapSel(){const F=MAPUI.F;let o='<button class="link" data-act="mapcanc
     o+='<div class="card"><p>1. Move and zoom the map until the whole project area is on the screen.<br>2. Tap <b>Draw the rectangle</b>, then drag from one corner of the project area to the opposite corner.<br>3. Tap <b>Fetch the map</b>.</p><div id="lmap" class="lmap"></div><p class="small muted">Map data '+mapCredit()+'. This step needs an internet connection.</p>'+
       '<div class="row"><button data-act="mapdraw" class="'+(F.draw?"pri":"")+'">'+(F.draw?"Now drag on the map…":"Draw the rectangle")+'</button><button data-act="mapscreen">Use the area now on the screen</button></div>'+
       '<div id="mapsize">'+mapSizeHtml(F)+"</div>"+(F.msg?'<div class="note '+F.msg[1]+'">'+esc(F.msg[0])+"</div>":"")+
-      '<div class="row"><button class="pri tap" data-act="mapfetch"'+(F.box&&!big&&!F.busy?"":" disabled")+">"+(F.busy?"Fetching the map… this can take a minute":"Fetch the map")+"</button></div></div>"+'<div class="card"><h3>If the map service does not answer</h3><p class="small muted">Make the map file yourself on overpass-turbo.eu and upload it here. The instructions show each step.</p><div class="row"><a class="btn" href="docs/map-area-guide.pdf" target="_blank" rel="noopener">Instructions (PDF)</a><button data-act="mapfile">Upload a map file (GeoJSON)</button></div><input type="file" id="mapfile" accept=".geojson,.json,application/json,application/geo+json" hidden></div>';
+      '<div class="row"><button class="pri tap" data-act="mapfetch"'+(F.box&&!big&&!F.busy?"":" disabled")+">"+(F.busy?"Fetching the map… this can take a minute":"Fetch the map")+"</button></div></div>"+'<div class="card"><h3>If the map service does not answer</h3><p class="small muted">Make the map file yourself on overpass-turbo.eu and upload it here. The instructions show each step. The button Copy the lines for overpass-turbo copies the lines that the instructions ask you to paste there.</p><div class="row"><button data-act="mapcopy">Copy the lines for overpass-turbo</button><a class="btn" href="docs/map-area-guide.pdf" target="_blank" rel="noopener">Instructions (PDF)</a><button data-act="mapfile">Upload a map file (GeoJSON)</button></div><input type="file" id="mapfile" accept=".geojson,.json,application/json,application/geo+json" hidden></div>';
     setTimeout(mapSelMount,0);}
   else if(F.step==="preview"){const M=F.M,a=bboxKm2(M.bbox),few=M.nb<MAPFEW*a||M.nb<50;
-    o+='<div class="card"><h3>Preview</h3><div class="grid"><div class="card"><h3>Buildings found</h3><div class="big">'+M.nb.toLocaleString()+'</div></div><div class="card"><h3>Roads and paths found</h3><div class="big">'+M.nr.toLocaleString()+'</div><p class="small muted">'+M.r.filter(r=>r[1]).length.toLocaleString()+' with a name</p></div><div class="card"><h3>Landmarks found</h3><div class="big">'+(M.p||[]).length.toLocaleString()+'</div><p class="small muted">mosques, churches, schools, clinics, banks, markets, public toilets</p></div><div class="card"><h3>Area</h3><div class="big">'+a.toFixed(1)+' km²</div></div><div class="card"><h3>Size for each tablet</h3><div class="big">'+(JSON.stringify(mapBare(M)).length/1048576).toFixed(1)+" MB</div></div></div>"+
+    o+='<div class="card"><h3>Preview</h3><div class="grid"><div class="card"><h3>Buildings found</h3><div class="big">'+M.nb.toLocaleString()+'</div></div><div class="card"><h3>Roads and paths found</h3><div class="big">'+M.nr.toLocaleString()+'</div><p class="small muted">'+M.r.filter(r=>r[1]).length.toLocaleString()+' with a name</p></div><div class="card"><h3>Landmarks found</h3><div class="big">'+(M.p||[]).length.toLocaleString()+'</div><p class="small muted">places of worship, schools, clinics, pharmacies, markets, banks, fuel and police stations, water points and other reference points</p></div><div class="card"><h3>Area</h3><div class="big">'+a.toFixed(1)+' km²</div></div><div class="card"><h3>Size for each tablet</h3><div class="big">'+(JSON.stringify(mapBare(M)).length/1048576).toFixed(1)+" MB</div></div></div>"+
       (few?'<div class="note warn"><b>Very few buildings were found.</b> OpenStreetMap may not have this area mapped well. Household squares will still appear in the right places, but with little background behind them. You can use this map, choose a different rectangle, or cancel.</div>':"")+
       (!M.nr?'<div class="note warn">No roads were found in this area.</div>':"")+mapBox("pmap","50vh")+
       (F.msg?'<div class="note '+F.msg[1]+'">'+esc(F.msg[0])+"</div>":"")+
@@ -207,6 +214,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
   if(A==="mapfetch")return mapFetch();
   if(A==="mapuse")return mapUse();
   if(A==="mapdefault")return mapDefault();
+  if(A==="mapcopy"){const q=mapQueryFor("{{bbox}}"),done=ok=>{b.textContent=ok?"Copied":"Could not copy: use the lines in the Instructions (PDF)";};
+    try{navigator.clipboard.writeText(q).then(()=>done(true),()=>done(false));}catch(x){done(false);}return;}
   if(A==="mapfile"){const i=$("#mapfile");if(i){i.value="";i.click();}return;}});
 document.addEventListener("change",e=>{const el=e.target;if(el.id!=="mapfile"||!el.files||!el.files[0]||S.sess.role!=="admin")return;const f=el.files[0];
   if(f.size>80*1048576){MAPUI.note=["This file is too large ("+Math.round(f.size/1048576)+" MB). Make a file for a smaller area.","bad"];return gRender();}
