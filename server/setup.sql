@@ -46,7 +46,7 @@ create sequence if not exists public.cbio_seq;
 
 create table if not exists public.cbio_records (
   id         text primary key,
-  ty         text not null,           -- hh, w, c, v, r, d, cen
+  ty         text not null,           -- hh, w, c, v, r, d, cen, q, k, ks, lm, gm (gm = a Care Group meeting or a volunteer's group session, build 0.35)
   cgv        text,                    -- Care Group Volunteer who owns the household
   chw        text,                    -- CHW for that Care Group
   body       jsonb not null,
@@ -288,7 +288,7 @@ begin
     end if;
     select w.prog into v_prog from public.cbio_workers w where w.id = v_cgv;
     if me.role in ('admin', 'sup', 'fac') and me.prog is not null and v_prog is distinct from me.prog then k := k + 1; continue; end if;
-    if coalesce(r->>'id', '') = '' or r->>'ty' not in ('hh','w','c','v','r','d','cen','q','k','ks','lm') then k := k + 1; continue; end if;
+    if coalesce(r->>'id', '') = '' or r->>'ty' not in ('hh','w','c','v','r','d','cen','q','k','ks','lm','gm') then k := k + 1; continue; end if;
     -- a landmark (build 0.32) belongs to the worker who added it: a worker sends only her own, a CHW also her volunteers' (to remove one), the administrator any
     if r->>'ty' = 'lm' and me.role not in ('admin', 'chw') and v_cgv is distinct from me.id then k := k + 1; continue; end if;
     if r->>'ty' = 'ks' and me.role <> 'admin' then k := k + 1; continue; end if;   -- only the administrator draws a KPC sample (build 0.21)

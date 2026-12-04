@@ -2,7 +2,15 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.34** (the Register records when each worker's tablet last connected: shown as "Tablet last connected" on the Overview for each CHW, on the QIVC page for each CHW and volunteer, and on the Workers page; in Settings a pulse survey shows how many CHWs' and volunteers' tablets have connected since the question was sent out. **Server: run `server/update-0.34.sql`** in the Supabase project cbio-home-visit-register; until it is run the Register works as before and shows no connection times.)
+**Status: pilot build 0.35.** New in 0.35 (**server: run `server/update-0.35.sql`** in the Supabase SQL editor, after `update-0.34.sql`; until it is run, meetings stay on the tablet that recorded them):
+
+- **Looking ahead in counselling.** Until now a counselling page opened only when an answer showed a problem (with three exceptions). Each page now also has one or more windows of the pregnancy or of the child's age (`CPFWD` in `src/pages.js`). Whoever visits inside a window, CHW or Care Group Volunteer, is offered the page, marked "Looking ahead"; once either has recorded it as counselled in that window it is not offered again. Examples: newborn care in the last eight weeks of pregnancy; family planning from 4 weeks to 6 months, in two windows; first foods, safe water and handwashing from 4.5 to 6 months; vitamin A and deworming before 12 and before 18 months. A visit still offers at most four pages. Pages opened by today's answers come first, ordered so that breastfeeding, first foods and family planning are not dropped, and one place is kept for a looking-ahead page when one is due. The windows are drafts for review.
+- **A deworming page** (it has no picture yet).
+- **Care Group Volunteers: one home visit and one group session a month.** A volunteer's home visit to each household now falls due every 30 days (it was every 14). The Reports count monthly home visits made as a share of those expected.
+- **Meetings.** A CHW has a new **Meetings** tab: she records each Care Group meeting with its date, topic and the volunteers present (2 are expected each month), and sees for each volunteer the meetings attended and the group sessions held. A volunteer has a new **Group session** tab: she records her monthly session with its date, topic and the households that came. The Due list reminds each of them when the month's record is missing. The Reports page has a table "Meetings and group sessions" by Care Group. Records are of the new type `gm`.
+- **Build 0.34.1:** the page keeps its place when a screen is redrawn after an answer is touched (a guard against a jump to the top seen on iPad).
+
+Earlier: **pilot build 0.34** (the Register records when each worker's tablet last connected: shown as "Tablet last connected" on the Overview for each CHW, on the QIVC page for each CHW and volunteer, and on the Workers page; in Settings a pulse survey shows how many CHWs' and volunteers' tablets have connected since the question was sent out. **Server: run `server/update-0.34.sql`** in the Supabase project cbio-home-visit-register; until it is run the Register works as before and shows no connection times.)
 
 Build 0.33 (pulse surveys: with "Pulse surveys enabled" turned on in Settings, the Administrator writes one question with two to four answers and its dates; the CHW or Care Group Volunteer asks it once in each household visited, after the danger signs, and never when a danger sign is found; results by answer and by Care Group on the Reports page; the question can be translated on the Translations tab. An "i" now explains the settings that need it: malaria vaccine, yellow fever vaccine, DHIS2 codes or UIDs, KPC interviews, Neighbor Group size and the pulse survey choices. No server change: the question travels with the programme settings and the answer with its visit, as `v.pz`.)
 
@@ -37,7 +45,7 @@ Earlier: **pilot build 0.27.2** (0.27 with the two logos kept on the first line 
 ## What it does
 
 - Census form that enrols households, with a short retrospective mortality section (births and deaths in the last 5 years)
-- Two visit schedules: 10 scheduled CHW visits per household, and a CGV visit every 2 weeks
+- Two visit schedules: 10 scheduled CHW visits per household, and one CGV home visit a month beside her monthly group session
 - Due lists ordered by urgency and risk (referred, sick, and youngest first)
 - Danger-sign checks, referrals and counter-referrals, verbal autopsy with the four delays
 - CGV dashboard of healthy practices in her households; CHW-area and administrator dashboards

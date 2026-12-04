@@ -5,7 +5,7 @@
    After a visit is saved, the pages that fit what the visit found are offered (cpFor). */
 const CPDRAFT="Draft for review: these pages have not yet been pre-tested or clinically reviewed.";
 const CPCREDIT="Pictures: Care Group flip charts by Food for the Hungry and partners for Mozambique, South Sudan, Burundi and Uganda, and the Nurturing Care Group water, sanitation and hygiene module, produced with support from the United States Agency for International Development (USAID) and shared on caregroupinfo.org. Some pictures carry captions in Portuguese or Kirundi, or advice from the year they were drawn; follow the messages written on this page.";
-const CPSRC={moz:"Food for the Hungry, Mozambique",ssd:"Food for the Hungry, South Sudan",bur:"Food for the Hungry, Burundi",uga:"Food for the Hungry, Uganda",ncg:"Nurturing Care Groups"};
+const CPSRC={none:"",moz:"Food for the Hungry, Mozambique",ssd:"Food for the Hungry, South Sudan",bur:"Food for the Hungry, Burundi",uga:"Food for the Hungry, Uganda",ncg:"Nurturing Care Groups"};
 const cpLow=(v,n)=>v!==undefined&&v!==null&&v!==""&&+v<n;
 /* id, group, title, source, when it is offered (a = the visit's answers, s = visit slot, p = the woman or child), opening question, messages, commitment */
 const CPAGES=[
@@ -33,7 +33,7 @@ const CPAGES=[
  ["pdanger","Pregnancy","Danger signs in pregnancy","moz",a=>a.p_knows===0,"What is wrong with the woman in each picture?",
   ["Go to the health facility at once, by day or night, for any of these signs.","Bleeding. Severe headache, blurred vision or fits. Swelling of the face and hands.","Fever. Severe pain in the belly. Waters breaking before labour.","The baby moving less than usual, or not at all."],
   "Can you tell me three danger signs, and where you would go?"],
- ["eibf","Newborn","Breastfeeding in the first hour","moz",(a,s)=>s==="P2","What is happening just after this birth?",
+ ["eibf","Newborn","Breastfeeding in the first hour","moz",()=>false,"What is happening just after this birth?",
   ["Put the baby to the breast within the first hour after birth.","The first thick yellow milk is the baby's first protection against illness. Give all of it.","Give nothing else: no water, sugar water, herbs or other milk.","Early suckling also helps the womb contract and reduces bleeding."],
   "Will you ask the midwife to put your baby to the breast straight after the birth?"],
  ["warm","Newborn","Keeping the baby warm, skin to skin","ssd",a=>a.n_warm===0||a.n_kmc===0,"Where is this newborn baby lying?",
@@ -45,10 +45,10 @@ const CPAGES=[
  ["pnc","Newborn","A check for mother and baby after the birth","ssd",a=>a.n_pnc===0,"Why has this mother gone back to the health facility with her baby?",
   ["Mother and baby both need a check by a health worker within two days of the birth, and again at one week and at six weeks.","Most deaths of mothers and newborns happen in the first days. The check finds bleeding, infection and feeding problems early.","The baby is weighed and receives the first vaccines."],
   "When will you and the baby go for your check?"],
- ["ndanger","Newborn","Danger signs in a newborn","ssd",(a,s)=>s==="N1"||s==="N3","What is wrong with each of these babies?",
+ ["ndanger","Newborn","Danger signs in a newborn","ssd",()=>false,"What is wrong with each of these babies?",
   ["Go to the health facility at once, by day or night, if the baby has any of these signs.","Not feeding well, or stopped feeding. Fast or difficult breathing.","Feels hot, or feels cold. Fits. Moves only when touched, or not at all.","Yellow skin or eyes in the first day, or yellow palms and soles. A cord that is red or has pus."],
   "Can you tell me three danger signs in a newborn?"],
- ["mdanger","Newborn","Danger signs in the mother after birth","moz",(a,s)=>s==="N1"||s==="N3","What is wrong with the woman in each picture?",
+ ["mdanger","Newborn","Danger signs in the mother after birth","moz",()=>false,"What is wrong with the woman in each picture?",
   ["Go to the health facility at once for any of these signs in the first six weeks.","Heavy bleeding: soaking more than one pad in an hour, or passing large clots.","Fever or chills. Bad-smelling discharge. Severe pain in the belly.","Severe headache, blurred vision or fits. Trouble breathing."],
   "Who in the family will take you to the facility if one of these signs appears?"],
  ["ebf","Newborn","Only breast milk for six months","moz",a=>a.n_ebf===0,"What are these two mothers doing?",
@@ -81,6 +81,9 @@ const CPAGES=[
  ["vita","Child","Vitamin A every six months","moz",a=>a.c_vita===0,"What is the health worker giving this child?",
   ["From six months to five years, every child needs vitamin A every six months.","Vitamin A protects the eyes, and helps the body fight measles and diarrhoea.","It is given at the health facility and on child health days. Take the card."],
   "When will you take the child for vitamin A?"],
+ ["deworm","Child","Deworming every six months from one year","none",a=>a.c_deworm===0,"Why might a child who eats well still not grow well?",
+  ["Worms live in the gut and take the child's food and blood. A child with worms grows slowly and tires easily.","From 12 months, every child needs deworming medicine every six months, with vitamin A.","It is given at the health facility and on child health days. Take the card.","Washing hands, using the latrine and wearing shoes help to keep worms away."],
+  "When will you take the child for deworming medicine?"],
  ["hw","Household","Washing hands with soap","moz",a=>a.hh_hw===0,"When are the people in these pictures washing their hands?",
   ["Wash hands with soap and running water: after using the latrine, after cleaning a child's bottom, before preparing food, and before eating or feeding a child.","Set up a handwashing place with water and soap beside the latrine and beside the cooking area.","Help young children to wash their hands."],
   "Where will you set up your handwashing place?"],
@@ -95,24 +98,57 @@ const CPAGES=[
   "Where will you put your child's stool from today?"]
 ].map(q=>({id:q[0],grp:q[1],title:q[2],src:q[3],when:q[4],ask:q[5],msgs:q[6],commit:q[7]}));
 const cpGet=id=>CPAGES.find(p=>p.id===id);
-/* the pages that fit a visit: at most four, in the order of the list */
+/* ----- Looking ahead (build 0.35) -----
+   Most pages open when an answer shows a problem. These windows add the practices the family will need before the next visits,
+   so that a mother hears about first foods before six months and not after. A window is a span of the pregnancy (days since the
+   start, from the expected date of delivery) or of the child's age in days. Whoever visits inside the window, CHW or volunteer,
+   is offered the page; once either has recorded it as counselled in that window it is not offered again.
+   [page, "w" (pregnant woman) or "c" (child), first day, last day], in order of priority. DRAFT windows for review. */
+const CPFWD=[
+ ["pdanger","w",0,223],["plan","w",0,223],
+ ["eibf","w",224,300],["cord","w",224,300],["warm","w",224,300],["pnc","w",224,300],["ebf","w",224,300],
+ ["ndanger","c",0,6],["mdanger","c",0,6],["ebf","c",0,13],["cord","c",0,6],["warm","c",0,6],
+ ["itn","c",3,27],["hw","c",3,27],
+ ["vax","c",7,41],["fp","c",28,97],["ors","c",28,97],["pneu","c",28,97],["vax","c",42,97],["fever","c",42,134],
+ ["fp","c",98,182],["cf","c",135,182],["ebf","c",98,150],["water","c",135,182],["hw","c",135,182],
+ ["mdd","c",183,273],["vax","c",230,273],["bf","c",244,400],
+ ["vita","c",320,365],["deworm","c",320,365],
+ ["vax","c",500,547],["vita","c",500,547],["deworm","c",500,547],["bf","c",548,700]];
+const CPPRI=["ebf","cf","fp","cord","warm","pnc","vax","ors","pneu","fever"];   // when a visit finds many problems, these pages come first
+const cpMal=id=>S.cfg.malaria!==false||(id!=="itn"&&id!=="fever");
+function cpAhead(p,kind){if(kind==="w"&&!(p.preg&&p.edd))return [];
+  const x=kind==="w"?280-diff(p.edd,TODAY):ageD(p),vs=visitsOf(p.id).filter(v=>v.cp),out=[];
+  for(const f of CPFWD){if(f[1]!==kind||x<f[2]||x>f[3]||out.includes(f[0])||!cpMal(f[0])||!cpGet(f[0]))continue;
+    const d0=addD(TODAY,f[2]-x),d1=addD(TODAY,f[3]-x);
+    if(vs.some(v=>v.date>=d0&&v.date<=d1&&v.cp.some(c=>c[0]===f[0]&&c[1]>0)))continue;   // already counselled in this window, by either worker
+    out.push(f[0]);}
+  return out;}
+/* the pages for a visit: at most four. Pages opened by today's answers come first; when a page is also due looking ahead, one place is kept for it. */
+/* window.CPLOOK=false gives the rule used before build 0.35 (pages from today's answers only, with three pages that always opened).
+   The training manual uses it so that its older lessons run as written; the lesson on looking ahead leaves it on. */
+const cpOld=(id,slot)=>(id==="eibf"&&slot==="P2")||((id==="ndanger"||id==="mdanger")&&(slot==="N1"||slot==="N3"));
 function cpFor(slot,a,p,kind){const due=kind==="c"?S.cfg.vax.filter(x=>ageD(p)>=x[1]-3&&!(p.vax||{})[x[0]]).length:0;
-  return CPAGES.filter(c=>{try{return !!c.when(a,slot,p,due)&&(S.cfg.malaria!==false||(c.id!=="itn"&&c.id!=="fever"));}catch(e){return false;}}).slice(0,4).map(c=>c.id);}
-const cpPic=c=>'<img src="pages/'+c.id+'.jpg" alt="" loading="lazy" style="width:100%;max-width:640px;display:block;margin:0 auto 8px;border:1px solid var(--line);border-radius:10px;background:#fff">';
+  if(window.CPLOOK===false){const o=CPAGES.filter(c=>{try{return (cpOld(c.id,slot)||!!c.when(a,slot,p,due))&&cpMal(c.id)&&c.id!=="deworm";}catch(e){return false;}}).slice(0,4).map(c=>c.id);o.fw=[];return o;}
+  const pri=id=>{const i=CPPRI.indexOf(id);return i<0?99:i;};
+  const prob=CPAGES.filter(c=>{try{return !!c.when(a,slot,p,due)&&cpMal(c.id);}catch(e){return false;}}).map(c=>c.id).sort((x,y)=>pri(x)-pri(y));
+  const fw=slot==="FW"||slot==="FC"?[]:cpAhead(p,kind).filter(id=>!prob.includes(id));   // a follow-up visit to a sick woman or child keeps to the illness
+  const P=prob.slice(0,fw.length?3:4),F=fw.slice(0,4-P.length),out=P.concat(F);out.fw=F;return out;}
+const cpPic=c=>c.src==="none"?"":'<img src="pages/'+c.id+'.jpg" alt="" loading="lazy" style="width:100%;max-width:640px;display:block;margin:0 auto 8px;border:1px solid var(--line);border-radius:10px;background:#fff">';
 function cpBody(c){const W="What do you see in this picture?",tr=trP(W)||trP(c.ask);
-  return '<div class="card">'+trChip()+"<h2>"+pT(c.title)+"</h2>"+cpPic(c)+'<p class="small muted">Picture: '+esc(CPSRC[c.src])+'</p><div class="say">'+esc(pT1(W)+" "+pT1(c.ask))+(tr?'<span class="pen">'+esc(W+" "+c.ask)+"</span>":"")+"</div><h3>"+esc(pT1("Then explain"))+'</h3><ul style="margin:6px 0 10px 20px;padding:0;font-size:17px;line-height:1.45">'+c.msgs.map(m=>"<li>"+pT(m)+"</li>").join("")+"</ul><h3>"+esc(pT1("Ask for a commitment"))+'</h3><div class="say">'+pT(c.commit)+'</div><p class="small muted">'+esc(pT1("Ask what could make this difficult, and help the family to find a way. Praise what they already do well."))+"</p></div>";}
+  return '<div class="card">'+trChip()+"<h2>"+pT(c.title)+"</h2>"+cpPic(c)+(c.src==="none"?'<p class="small muted">This page has no picture yet.</p><div class="say">'+pT(c.ask):'<p class="small muted">Picture: '+esc(CPSRC[c.src])+'</p><div class="say">'+esc(pT1(W)+" "+pT1(c.ask))+(tr?'<span class="pen">'+esc(W+" "+c.ask)+"</span>":""))+"</div><h3>"+esc(pT1("Then explain"))+'</h3><ul style="margin:6px 0 10px 20px;padding:0;font-size:17px;line-height:1.45">'+c.msgs.map(m=>"<li>"+pT(m)+"</li>").join("")+"</ul><h3>"+esc(pT1("Ask for a commitment"))+'</h3><div class="say">'+pT(c.commit)+'</div><p class="small muted">'+esc(pT1("Ask what could make this difficult, and help the family to find a way. Praise what they already do well."))+"</p></div>";}
 function vPages(){const F=UI.f||{};
   if(F.pg&&cpGet(F.pg))return '<div class="row"><button data-act="cpback">‹ '+esc(t("Back"))+'</button></div><div class="note warn">'+CPDRAFT+"</div>"+cpBody(cpGet(F.pg));
   const G=["Pregnancy","Newborn","Child","Household"];
-  return "<h1>"+esc(pT1("Counselling pages"))+"</h1><p class='muted'>One page for each practice the visit form asks about. After a home visit the Register offers the pages that fit what you found. You can also open any page here, for a home visit, a Care Group meeting or a talk at the health facility.</p><div class='note warn'>"+CPDRAFT+"</div>"+
-    G.map(g=>"<h2>"+esc(pT1(g))+'</h2><div class="grid">'+CPAGES.filter(c=>c.grp===g).map(c=>'<button class="card" data-act="cpopen" data-id="'+c.id+'" style="text-align:left;cursor:pointer"><img src="pages/'+c.id+'.jpg" alt="" loading="lazy" style="width:100%;height:120px;object-fit:cover;object-position:top;border-radius:8px;background:#fff"><b style="display:block;margin-top:6px">'+pT(c.title)+"</b></button>").join("")+"</div>").join("")+
+  return "<h1>"+esc(pT1("Counselling pages"))+"</h1><p class='muted'>One page for each practice the visit form asks about. After a home visit the Register offers up to four pages: those that fit what you found, and those the family will need before the next visits. You can also open any page here, for a home visit, a Care Group meeting or a talk at the health facility.</p><div class='note warn'>"+CPDRAFT+"</div>"+
+    G.map(g=>"<h2>"+esc(pT1(g))+'</h2><div class="grid">'+CPAGES.filter(c=>c.grp===g).map(c=>'<button class="card" data-act="cpopen" data-id="'+c.id+'" style="text-align:left;cursor:pointer">'+(c.src==="none"?'<div style="height:120px;border-radius:8px;background:var(--sunk)"></div>':'<img src="pages/'+c.id+'.jpg" alt="" loading="lazy" style="width:100%;height:120px;object-fit:cover;object-position:top;border-radius:8px;background:#fff">')+'<b style="display:block;margin-top:6px">'+pT(c.title)+"</b></button>").join("")+"</div>").join("")+
     '<p class="small muted">'+esc(CPCREDIT)+"</p>";}
 /* after a visit: the pages that fit, one at a time, and a record of what was counselled */
 function vCounsel(){const F=UI.f,p=subj(F.kind,F.id),ps=F.pages.map(cpGet).filter(Boolean),i=Math.min(F.i||0,ps.length),a=F.a=F.a||{};
   let h="<h1>Counselling</h1><p class='muted'>"+nameOf(F.kind,p)+"</p>";
   if(i>=ps.length){return h+'<div class="card"><h2>Counselling recorded</h2>'+ps.map(c=>"<p>"+esc(c.title)+": "+(a[c.id]===1?"counselled, and the family agreed to try":a[c.id]===2?"counselled, no agreement yet":"not counselled today")+"</p>").join("")+'<div class="row"><button class="pri" data-act="cpdone">'+esc(t("Save"))+"</button></div></div>";}
   const c=ps[i];
-  return h+'<p class="small muted">The visit is saved. From what you recorded, '+ps.length+" page"+(ps.length===1?" fits":"s fit")+" this visit. Page "+(i+1)+" of "+ps.length+'.</p><div class="note warn">'+CPDRAFT+"</div>"+cpBody(c)+
+  const ah=(F.fw||[]).includes(c.id);
+  return h+'<p class="small muted">The visit is saved. '+ps.length+" page"+(ps.length===1?"":"s")+" for this visit. Page "+(i+1)+" of "+ps.length+'.</p><p><span class="chip '+(ah?"info":"warn")+'">'+(ah?"Looking ahead: what the family needs before the next visits":"From today's answers")+'</span></p><div class="note warn">'+CPDRAFT+"</div>"+cpBody(c)+
     '<div class="card"><div class="q'+(F.tried&&a[c.id]===undefined?" miss":"")+'"><label class="t">What happened with this page?</label><div class="seg"><button data-ans="'+c.id+'" data-v="1" class="'+(a[c.id]===1?"on":"")+'">Counselled: the family agreed to try</button><button data-ans="'+c.id+'" data-v="2" class="'+(a[c.id]===2?"on":"")+'">Counselled: no agreement yet</button><button data-ans="'+c.id+'" data-v="0" class="'+(a[c.id]===0?"on":"")+'">Not counselled today</button></div></div><div class="row"><button class="pri" data-act="cpnext">'+(i+1<ps.length?"Next page":"Finish")+"</button>"+(i>0?'<button data-act="cpprev">‹ '+esc(t("Back"))+"</button>":"")+"</div></div>";}
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const A=b.dataset.act;if(!A||!A.startsWith("cp"))return;const F=UI.f||{};
   if(A==="cpopen")return go("pages",{pg:b.dataset.id});
