@@ -98,6 +98,13 @@ th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertic
 th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 td.n,th.n{text-align:right;white-space:nowrap}
 td input{min-height:34px;padding:4px 6px;width:84px}
+.inf{display:inline-block;vertical-align:middle}
+.inf>summary{list-style:none;cursor:pointer;width:30px;height:30px;border-radius:50%;border:2px solid var(--accent);color:var(--accent);background:var(--surface,#fff);font:italic 800 17px Georgia,serif;display:inline-flex;align-items:center;justify-content:center}
+.inf>summary::-webkit-details-marker{display:none}
+.inf[open]{display:block;flex-basis:100%;width:100%}
+.inf[open]>summary{background:var(--accent);color:var(--accent-ink)}
+.infbox{margin-top:8px;padding:12px 14px;border:1px solid var(--line,#ccc);border-left:4px solid var(--accent);border-radius:8px;background:var(--surface,#fff);color:var(--ink,#222);font-size:15px;font-weight:400;text-transform:none;letter-spacing:0}
+.infbox h4{margin:0 0 6px;font-size:16px} .infbox p{margin:0 0 8px} .infbox p:last-child{margin:0}
 .meter{height:10px;background:var(--sunk);border-radius:5px;position:relative;min-width:110px}
 .meter i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--accent)}
 .meter b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
@@ -675,6 +682,7 @@ function demo(){ // one set of example records for each programme
   S.progs=exProgs().map(p=>({id:p.id,country:p.country,name:p.name,partner:p.partner,langs:p.langs||null,cfg:old[p.id]&&old[p.id].ver===DEFAULT_CFG.ver&&old[p.id].country===p.country?old[p.id]:clone(CFGS[p.country])}));
   PGD={};S.pid=null;VIX=null;
   for(const p of exProgs()){PGD[p.id]={vix:null};for(const ty of TYPES)PGD[p.id][ty]=[];setProg(p.id);demoOne(p);VIX=null;}
+  pzExample();VIX=null;
   const s=S.sess;if(!["admin","igha"].includes(s.role)&&!(PGD[s.prog]&&PGD[s.prog].staff.some(x=>x.id===s.id)))S.sess={role:"chw",id:"s_chw0",prog:"ke"};
   if(S.sess.role==="admin"&&!PGD[S.sess.prog])S.sess={role:"igha",id:null,prog:null};
   setProg(PGD[S.sess.prog]?S.sess.prog:exProgs()[0].id);
@@ -887,7 +895,7 @@ function vPerson(){
 function vVisit(){
   const F=UI.f,p=subj(F.kind,F.id),role=S.sess.role,dz=danger(F,p);
   // With a danger sign, nothing may slow the referral: the questions not yet answered are put aside and the visit can be saved at once.
-  const qs=questions(F.slot,role,F.a,p).filter(q=>!dz.length||F.a[q.id]!==undefined||(["p_sys","p_dia"].includes(q.id)&&(F.a.p_sys!==undefined||F.a.p_dia!==undefined)));   // the two blood pressure numbers stay together
+  const qs=pzQs(F.slot,role,F.a,p).filter(q=>!dz.length||F.a[q.id]!==undefined||(["p_sys","p_dia"].includes(q.id)&&(F.a.p_sys!==undefined||F.a.p_dia!==undefined)));   // the two blood pressure numbers stay together
   const mins=Math.max(1,Math.round(qs.length*0.6));
   let h='<div class="card"><div class="row"><div class="grow"><h1>'+esc(t(SLOTNAME[F.slot]))+"</h1><p>"+nameOf(F.kind,p)+'</p></div><span class="chip info">'+qs.length+" "+esc(t("items"))+" · "+esc(t("about"))+" "+mins+" "+esc(t("min"))+'</span></div><div id="qs">'+qs.map(q=>qHtml(q,F,p)).join("")+"</div>";
   if(dz.length)h+='<div class="note bad"><b>'+esc(t("Danger signs. Refer now."))+"</b> "+esc(dz.map(t).join("; "))+". The other questions are not needed today. Touch Save now, and help the family to leave for the health facility.</div>";
@@ -903,7 +911,7 @@ function qHtml(q,F,p){const a=F.a[q.id];let b="";
   else if(q.ty==="rr")b='<div class="row"><input type="number" inputmode="numeric" id="q_'+q.id+'" data-num="'+q.id+'" value="'+(a??"")+'"><button data-act="rr">'+esc(t("Count breaths"))+'</button></div><div id="rrbox"></div>';
   else if(q.ty==="vax"){const due=S.cfg.vax.filter(x=>ageD(p)>=x[1]-3&&!(p.vax||{})[x[0]]);
     b=due.length?'<div class="seg multi neutral">'+due.map(x=>'<button data-vax="'+x[0]+'" class="'+((F.a.c_vax||[]).includes(x[0])?"on":"")+'">'+x[0]+"</button>").join("")+'<button data-none="'+q.id+'" class="none'+(Array.isArray(a)&&!a.length?" on":"")+'">'+esc(t("None of the above"))+"</button>"+"</div>":'<span class="chip good">✓</span>';}
-  return '<div class="q'+((F.miss||[]).includes(q.id)&&a===undefined?" miss":"")+'"><label class="t" for="q_'+q.id+'">'+esc(t(q.label))+"</label>"+b+"</div>";
+  return '<div class="q'+((F.miss||[]).includes(q.id)&&a===undefined?" miss":"")+'"><label class="t" for="q_'+q.id+'">'+esc(t(q.label))+"</label>"+(q.pz?'<p class="small muted">'+esc(t("A question from the project. Read it and the answers aloud as they are written, and do not suggest an answer."))+"</p>":"")+b+"</div>";
 }
 function danger(F,p){const a=F.a,o=[];
   for(const [q,L] of [["p_danger",PD],["n_danger",ND],["m_danger",MD],["c_danger",CD]])for(const i of a[q]||[])o.push(L[i]);
@@ -914,10 +922,10 @@ function danger(F,p){const a=F.a,o=[];
   return [...new Set(o)];
 }
 function saveVisit(){
-  const F0=UI.f,p0=subj(F0.kind,F0.id),miss=questions(F0.slot,S.sess.role,F0.a,p0).filter(q=>((q.ty==="multi"||(q.ty==="vax"&&S.cfg.vax.some(x=>ageD(p0)>=x[1]-3&&!(p0.vax||{})[x[0]])))&&!Array.isArray(F0.a[q.id]))||((q.ty==="yn"||q.ty==="pick")&&F0.a[q.id]===undefined));
+  const F0=UI.f,p0=subj(F0.kind,F0.id),miss=pzQs(F0.slot,S.sess.role,F0.a,p0).filter(q=>((q.ty==="multi"||(q.ty==="vax"&&S.cfg.vax.some(x=>ageD(p0)>=x[1]-3&&!(p0.vax||{})[x[0]])))&&!Array.isArray(F0.a[q.id]))||((q.ty==="yn"||q.ty==="pick")&&F0.a[q.id]===undefined));
   if(miss.length&&!danger(F0,p0).length){F0.miss=miss.map(q=>q.id);return keep();}   // with a danger sign the visit saves at once
-  const F=UI.f,p=subj(F.kind,F.id),a=Object.assign({},F.a),dz=danger(F,p),sup=!!a.support;delete a.support;
-  const v={id:uid("v"),subj:p.id,kind:F.kind,hhId:p.hhId,slot:F.slot,date:TODAY,by:S.sess.id,role:S.sess.role,a,support:sup||(dz.length>0&&S.sess.role==="chv")};
+  const F=UI.f,p=subj(F.kind,F.id),a=Object.assign({},F.a),dz=danger(F,p),sup=!!a.support;delete a.support;const pzv=pzTake(a,p);
+  const v={id:uid("v"),subj:p.id,kind:F.kind,hhId:p.hhId,slot:F.slot,date:TODAY,by:S.sess.id,role:S.sess.role,a,support:sup||(dz.length>0&&S.sess.role==="chv")};if(pzv)v.pz=pzv;
   put("v",v);
   if(F.kind==="c"&&S.sess.role==="chw"&&p.ask&&!p.ask.done){p.ask.done=TODAY;put("c",p);} // the visit the volunteer asked for
   if(F.kind==="c"){p.vax=p.vax||{};(a.c_vax||[]).forEach(x=>p.vax[x]=TODAY);if(a.n_wt){p.bw=p.bw||a.n_wt;if(a.n_wt<2500&&ageD(p)<28)p.small=1;}put("c",p);}
@@ -1189,7 +1197,7 @@ function vRep(){REPDATA={};const IG=S.sess.role==="igha";if(IG){if(!PGD[REP.prog
     tbl("dhis2","Monthly report for DHIS2",["Community unit","Care Group","Indicator","DHIS2 data element","Value"],DX.rows.map(r=>[r.ou,r.cg.join(", "),r.label,r.de,r.value]),{cap:30,num:[4]})+
     '<div class="row noprint"><button class="pri" data-act="dhis2" data-fmt="csv">Download for DHIS2 import (CSV)</button><button data-act="dhis2" data-fmt="json">Download for DHIS2 import (JSON)</button></div>'+
     '<p class="small muted">Import the file in DHIS2 with the Import/Export app (Data import), choosing <b>'+(dhisCfg().scheme==="uid"?"UID":"Code")+'</b> as the ID scheme for data elements and organisation units, and run it first as a dry run. The data element and community unit codes are set by the administrator in Settings; until they are, the file uses placeholder codes beginning CBIO_, which DHIS2 will reject.</p></div>';
-  h+=repKpc(P,IG);
+  h+=(IG?"":pzReport(H))+repKpc(P,IG);
   return h;}
 /* ---------- IGHA level: each country shown separately, without names ---------- */
 function vIgha(){return vIgha0()+scaleCard();}
@@ -1663,7 +1671,7 @@ function repKpc(P0,IG){const P=people(S.hh.filter(h=>(by("staff",h.chvId)||{}).r
   return h;}
 function setKpc(){const K=KPC(),adm=S.sess.role==="admin",dis=adm?"":" disabled",done=S.hh.filter(h=>h.cen&&h.cen.st==="done"&&h.kel),oa=done.filter(h=>h.kel.a).length,ob=done.filter(h=>h.kel.b).length;
   let h='<div class="card"><h3>KPC survey ('+S.cfg.country+')</h3><p class="small muted">An independent survey of practices and coverage by Enumerators, with one child aged 0 to 23 months and one aged 24 to 59 months for each household chosen.</p>'+
-    '<div class="q"><label class="t" for="kpc_n">Interviews wanted in each age group, in every round: <b id="kpc_nv">'+K.n+'</b></label><input type="range" id="kpc_n" data-kpc="n" min="50" max="400" step="10" value="'+K.n+'"'+dis+' style="width:100%"></div>'+
+    '<div class="q"><label class="t" for="kpc_n">Interviews wanted in each age group, in every round: <b id="kpc_nv">'+K.n+'</b> '+inf("Interviews wanted in each age group","The size of the sample for children aged 0 to 23 months, and again for children aged 24 to 59 months. The line below the slider shows how exact the results will be at this number.","More interviews give narrower ranges and cost more Enumerator days. Set it before the census starts and keep it for every round, so that the rounds can be compared.")+'</label><input type="range" id="kpc_n" data-kpc="n" min="50" max="400" step="10" value="'+K.n+'"'+dis+' style="width:100%"></div>'+
     '<p class="small muted">A 95% confidence interval at '+K.n+" interviews is about plus or minus "+Math.round(100*1.96*Math.sqrt(.25/K.n))+" percentage points.</p>"+
     '<h3>Baseline</h3><label class="row" style="gap:10px;align-items:flex-start;margin-block:10px;flex-wrap:nowrap"><input type="checkbox" data-kpc="base"'+(K.base?" checked":"")+dis+' style="width:22px;height:22px;flex:none;margin:0"> <span style="flex:1;min-width:0"><b>Baseline KPC during the census.</b> Enumerators interview a sample of households, chosen by systematic sampling as the census proceeds.</span></label>';
   if(K.base)h+='<div class="q"><label class="t">Households expected in the census (all households in the area)</label><input type="number" min="100" step="100" data-kpc="size" value="'+K.size+'"'+dis+"></div>"+
@@ -1686,19 +1694,20 @@ function vSet(){
     '<p class="small muted">English and Kiswahili are on this tablet, with a first draft of Krio for Sierra Leone. They work with no connection. A Translator corrects them, or adds another language, on the Translations tab.</p></div>';
   const adm=S.sess.role==="admin",sw=(k,label,on)=>'<label class="row" style="gap:10px;align-items:flex-start;margin-block:10px;flex-wrap:nowrap"><input type="checkbox" data-opt="'+k+'"'+(on?" checked":"")+(adm?"":" disabled")+' style="width:22px;height:22px;flex:none;margin:0"> <span style="flex:1;min-width:0">'+label+"</span></label>";
   h+='<div class="card"><h3>Area settings ('+S.cfg.country+")</h3>"+sw("malaria","<b>Malaria-endemic area.</b> When this is off, the questions on treated nets and on malaria testing for fever are not asked, and nets are left out of the lives-saved model.",S.cfg.malaria!==false)+
-    sw("mv","<b>Malaria vaccine</b> is in the immunization schedule here.",!!S.cfg.mv)+sw("yf","<b>Yellow fever vaccine</b> is in the immunization schedule here.",!!S.cfg.yf)+(adm?"":'<p class="small muted">Only the administrator can change these.</p>')+"</div>";
+    sw("mv","<b>Malaria vaccine</b> is in the immunization schedule here. "+inf("Malaria vaccine","Tick this where the national schedule gives the malaria vaccine (RTS,S or R21) to young children.","When ticked, its doses appear in the immunization schedule below, the workers are asked about them at the child's visits, and the reports count them. When not ticked, the vaccine is never asked about."),!!S.cfg.mv)+sw("yf","<b>Yellow fever vaccine</b> is in the immunization schedule here. "+inf("Yellow fever vaccine","Tick this where the national schedule gives yellow fever vaccine, usually at 9 months with the measles vaccine.","When ticked, the dose appears in the immunization schedule below and the workers are asked about it at the child's visits. When not ticked, it is never asked about."),!!S.cfg.yf)+(adm?"":'<p class="small muted">Only the administrator can change these.</p>')+"</div>";
   h+='<div class="card"><h3>Visit schedule ('+S.cfg.country+')</h3><div class="tblwrap"><table><tr><th>Visit</th><th>Timing</th></tr>'+S.cfg.slots.map(s=>"<tr><td>"+esc(t(SLOTNAME[s[0]]))+"</td><td>"+(s[1]==="reg"?"At registration":s[1]==="edd"?"6 weeks before due date":"Day "+s[2]+" after birth")+"</td></tr>").join("")+'</table></div><p class="small muted">The CHW makes these 10 visits to every household and takes the measurements. Each Care Group Volunteer also visits her cohort of households every 2 weeks, with the questions for the woman\'s or child\'s current stage, and asks the CHW for support when she finds a problem.</p></div>';
   h+='<div class="card"><h3>Immunization schedule ('+S.cfg.country+')</h3><div class="row">'+S.cfg.vax.map(x=>'<span class="chip">'+x[0]+" · "+(x[1]<200?Math.round(x[1]/7)+" wk":Math.round(x[1]/30.44)+" mo")+"</span>").join("")+"</div></div>";
   {const c=dhisCfg(),adm2=S.sess.role==="admin",dis=adm2?"":" disabled",inp=(k,v,ph)=>'<input data-dhis="'+k+'" value="'+esc(v||"")+'" placeholder="'+esc(ph)+'"'+dis+' style="width:100%">';
   h+='<div class="card"><h3>DHIS2 codes ('+S.cfg.country+')</h3><p class="small">For the monthly report on the Reports page. Enter the codes (or UIDs) that the national DHIS2 uses. Ask the county or district health records officer for them; leave a box empty to use the placeholder shown.</p>'+
-    '<div class="q"><label class="t" for="dx_scheme">The values entered below are</label><select id="dx_scheme" data-dhis="scheme"'+dis+'><option value="code"'+(c.scheme!=="uid"?" selected":"")+'>Codes</option><option value="uid"'+(c.scheme==="uid"?" selected":"")+'>UIDs (11-character identifiers)</option></select></div>'+
+    '<div class="q"><label class="t" for="dx_scheme">The values entered below are '+inf("Codes or UIDs","DHIS2 knows each data element and each organisation unit by two names: a <b>code</b>, which the ministry chooses and which is often readable, and a <b>UID</b>, 11 letters and digits made by DHIS2 itself.","Choose the kind that the health records officer gave you. Every box below must then hold that kind. The download on the Reports page uses the same choice, and DHIS2 must be told the same when the file is imported.")+'</label><select id="dx_scheme" data-dhis="scheme"'+dis+'><option value="code"'+(c.scheme!=="uid"?" selected":"")+'>Codes</option><option value="uid"'+(c.scheme==="uid"?" selected":"")+'>UIDs (11-character identifiers)</option></select></div>'+
     '<h3>Community unit of each Care Group</h3><div class="tblwrap"><table><tr><th>Care Group</th><th>DHIS2 organisation unit</th></tr>'+S.staff.filter(x=>x.role==="chw").sort((a,b)=>(a.cg||0)-(b.cg||0)).map(w=>"<tr><td>Care Group "+(w.cg||"")+" · "+esc(w.name)+"</td><td>"+inp("ou|"+w.id,c.ou[w.id],"CBIO_CG"+(w.cg||""))+"</td></tr>").join("")+"</table></div>"+
     '<h3>Data elements</h3><div class="tblwrap"><table><tr><th>Indicator</th><th>DHIS2 data element</th></tr>'+DHIS2_IND.map(i=>"<tr><td>"+esc(i[3])+"</td><td>"+inp("de|"+i[0],c.de[i[0]],i[1])+"</td></tr>").join("")+"</table></div>"+
     (adm2?'<p class="small muted">Saved as you type, with the programme\'s other settings.</p>':'<p class="small muted">Only the administrator can change these.</p>')+"</div>";}
   h+=exSwitch();
   if(["admin","sup"].includes(S.sess.role))h+=setKpc();
-  if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included)</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
-  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.32.1. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
+  h+=pzSettings();
+  if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included) '+inf("Size of a Neighbor Group","How many households one Care Group Volunteer looks after, counting her own. Ten to fifteen is usual in Care Groups: with more, she cannot visit each household every two weeks.","The Neighbor Groups page uses this number when it proposes groups. It does not change groups that are already fixed.")+'</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
+  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.33. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
   return h;}
 
 /* >>> src/geo (do not edit here; edit src/geo_core.js, src/geo_mch.js and src/pages.js, then run build.py) >>> */
@@ -2707,7 +2716,9 @@ function TRPSTR(){const out=[],seen=new Set(),add=(s,pg,kind)=>{if(!seen.has(s))
   TRCOMMON.forEach(s=>add(s,"_common","Words used on every page"));
   for(const c of CPAGES){add(c.title,c.id,"Page title");add(c.ask,c.id,"Question to ask");c.msgs.forEach(m=>add(m,c.id,"Message"));add(c.commit,c.id,"Commitment to ask for");}
   return out;}
-const TRUSTR=()=>Object.keys(SW).map((s,i)=>({s,pg:"_u"+Math.floor(i/25),kind:"Button, menu or question"}));
+const TRUSTR=()=>{const U=Object.keys(SW).map((s,i)=>({s,pg:"_u"+Math.floor(i/25),kind:"Button, menu or question"})),seen=new Set(U.map(x=>x.s));
+  if(S.cfg&&S.cfg.pulse)for(const z of S.cfg.pulse.list||[])[[z.q,"Pulse survey question"],...z.opts.map(o=>[o,"Pulse survey answer"])].concat([[PZNA,"Pulse survey answer"],["A question from the project. Read it and the answers aloud as they are written, and do not suggest an answer.","Pulse survey instruction"]]).forEach(([s,kind])=>{if(!seen.has(s)){seen.add(s);U.push({s,pg:"_pz",kind});}});
+  return U;};
 const trAll=()=>TRUSTR().concat(TRPSTR());
 const trCount=(l,list)=>list.filter(x=>trTxt(l,x.s)).length;
 /* storing and sending */
@@ -2749,7 +2760,7 @@ function vTrans(){if(!trCan())return "<h1>Translations</h1><p class='muted'>Only
     '<div class="q"><label class="t">Has a person who speaks '+nm+' from childhood reviewed every line?</label><div class="seg"><button data-trflag="rev" data-v="1" class="'+(trRev(l)?"on":"")+'">Yes, reviewed</button><button data-trflag="rev" data-v="0" class="'+(trRev(l)?"":"on")+'">Not yet</button></div><p class="small muted">'+(trRev(l)?"Marked as reviewed"+(trLg(l).revby?" by "+esc(trLg(l).revby):"")+". The counselling pages no longer carry the label \"draft\".":"Not yet: the counselling pages carry the label \"draft translation, not yet reviewed by a native speaker\".")+"</p></div>"+
     '<p class="small muted">Reports, the Model and Indicators pages, the census form and the administrator\'s pages are not yet available for translation. They stay in English.</p></div>';
   const list=TRUI.set==="u"?U:P,pgs=[...new Set(list.map(x=>x.pg))];if(!pgs.includes(TRUI.pg))TRUI.pg=pgs[0];
-  const title=k=>k==="_common"?"Words used on every page":k[0]==="_"?"Lines "+(+k.slice(2)*25+1)+" to "+Math.min(U.length,(+k.slice(2)+1)*25):cpGet(k).title,miss=k=>list.filter(x=>x.pg===k&&!trTxt(l,x.s)).length,i=pgs.indexOf(TRUI.pg);
+  const title=k=>k==="_common"?"Words used on every page":k==="_pz"?"Pulse survey questions":k[0]==="_"?"Lines "+(+k.slice(2)*25+1)+" to "+Math.min(U.filter(x=>x.pg!=="_pz").length,(+k.slice(2)+1)*25):cpGet(k).title,miss=k=>list.filter(x=>x.pg===k&&!trTxt(l,x.s)).length,i=pgs.indexOf(TRUI.pg);
   const rows=list.filter(x=>x.pg===TRUI.pg&&(!TRUI.miss||!trTxt(l,x.s))),nav='<button data-trgo="'+(pgs[i-1]||"")+'"'+(i>0?"":" disabled")+'>‹ Previous</button><button class="pri" data-trgo="'+(pgs[i+1]||"")+'"'+(i<pgs.length-1?"":" disabled")+">Next ›</button>";
   o+='<div class="card"><h3>Text to translate</h3><div class="seg"><button data-trset="u" class="'+(TRUI.set==="u"?"on":"")+'">Buttons, menus and forms</button><button data-trset="p" class="'+(TRUI.set==="p"?"on":"")+'">Counselling pages</button></div>'+
     '<div class="row" style="margin-top:10px"><select data-trp class="grow">'+pgs.map(k=>'<option value="'+k+'"'+(k===TRUI.pg?" selected":"")+">"+esc(title(k))+(miss(k)?" · "+miss(k)+" to do":"")+"</option>").join("")+"</select>"+nav+"</div>"+
@@ -2776,6 +2787,89 @@ if(typeof document!=="undefined"){
     if(d.tradd){const nm=(document.getElementById("trnew").value||"").replace(/\s+/g," ").trim().slice(0,40);if(nm.length<2)return;
       const code="x_"+nm.toLowerCase().replace(/[^a-z]/g,"").slice(0,12);if(code.length<4||trCodes().includes(code)||Object.values(TRBUILT).some(b=>b.name.toLowerCase()===nm.toLowerCase())){trMsg=["That language is already in the list.","warn"];return again();}
       trLg(code).name=nm;trLg(code).onu=false;trLg(code).onp=false;if(live()){Object.assign(trPend(code).flags,{name:nm,onu:false,onp:false});}save();trPush();TRUI.l=code;return again();}});}
+/* ---------- Pulse surveys (build 0.33) ----------
+   One question with two to four answers, written by the Administrator in Settings. During the dates chosen, the CHW or the
+   Care Group Volunteer asks it of the mother or caregiver at a home visit, once for each household, right after the danger signs.
+   With a danger sign the question is put aside like every other unanswered question: nothing slows a referral.
+   OFF unless the Administrator turns on "Pulse surveys enabled". The questions travel with the programme's other settings
+   (S.cfg.pulse); the answer is kept on the visit as v.pz = {id, a}, where a is the number of the answer or "na". */
+const PZNA="Not asked, or declined to answer";
+const pzCfg=()=>S.cfg.pulse||(S.cfg.pulse={on:false,list:[]});
+const pzOn=()=>!!(S.cfg.pulse&&S.cfg.pulse.on);
+const pzList=()=>(S.cfg.pulse&&S.cfg.pulse.list)||[];
+const pzState=z=>z.from>TODAY?"wait":z.to<TODAY?"done":"run";
+const pzNow=()=>pzOn()?pzList().filter(z=>pzState(z)==="run").sort((a,b)=>a.from<b.from?1:-1)[0]||null:null;
+const pzPick=(hhId,z)=>!z.n||(kHash(hhId+"|"+z.id)%10000)/10000<(z.frac||0);
+const pzAnswers=z=>S.v.filter(v=>v.pz&&v.pz.id===z.id);
+const pzAsked=(hhId,z)=>(vix().h[hhId]||[]).some(v=>v.pz&&v.pz.id===z.id);
+/* The question for a visit to this woman or child, or null. */
+function pzFor(p){if(!p||!["chw","chv"].includes(S.sess.role))return null;const z=pzNow();return z&&pzPick(p.hhId,z)&&!pzAsked(p.hhId,z)?z:null;}
+/* The visit's questions, with the pulse question placed after the danger signs. */
+function pzQs(slot,role,a,p){const qs=questions(slot,role,a,p),z=pzFor(p);if(!z)return qs;
+  let i=-1;qs.forEach((q,k)=>{if(/_danger$/.test(q.id))i=k;});
+  const out=qs.slice();out.splice(i+1,0,{id:"pz",ty:"pick",label:z.q,opts:z.opts.concat([PZNA]),pz:z});return out;}
+/* Moves the answer out of the visit's ordinary answers. */
+function pzTake(a,p){if(a.pz===undefined)return null;const z=pzFor(p),v=a.pz;delete a.pz;return z?{id:z.id,a:v>=z.opts.length?"na":v}:null;}
+
+/* A small round "i" that opens an explanation in place. */
+const inf=(title,...ps)=>'<details class="inf"><summary aria-label="About: '+esc(title)+'" title="What is this?">i</summary><div class="infbox"><h4>'+esc(title)+"</h4>"+ps.map(x=>"<p>"+x+"</p>").join("")+"</div></details>";
+
+/* ---------- Settings (Administrator) ---------- */
+function pzDraft(){if(!UI.pz){const f=addD(TODAY,21);UI.pz={q:"",o:["","","",""],from:f,to:addD(f,29),who:"all",n:"",err:""};}return UI.pz;}
+function pzSaved(){if(curProg())curProg().cfg=S.cfg;if(live())S.planUnsent=true;save();pushCfg();const y=window.scrollY;render();window.scrollTo(0,y);}
+function pzSettings(){if(S.sess.role!=="admin")return "";const on=pzOn();
+  let o='<div class="card"><h3>Pulse surveys ('+esc(S.cfg.country)+')</h3><div class="q"><label class="t">Pulse surveys enabled '+inf("Pulse surveys","A pulse survey is one question with two to four answers, which you write here. During the dates you choose, the CHW or the Care Group Volunteer asks it of the mother or caregiver at a home visit, once for each household. It comes after the danger signs, and is put aside when a danger sign is found.","Use it for a quick reading on one matter: whether the health facility had the vaccine, how the family was received there, whether the last group meeting was useful.","On: this card shows the place to write a question, and the Reports page shows the answers. Off: no question is asked on any tablet and the results are hidden; the answers already given are kept.","Because the worker asks the question herself, answers about her own work tend to be favourable. For those, rely on the KPC survey.")+'</label><p class="small muted">One question with two to four answers, asked at home visits during the dates you choose.</p>'+
+    '<div class="seg"><button data-pzon="1" class="'+(on?"on":"")+'">On</button><button data-pzon="0" class="'+(on?"":"on")+'">Off</button></div></div>';
+  if(!on)return o+"</div>";
+  for(const z of pzList().slice().sort((a,b)=>a.from<b.from?1:-1)){const s=pzState(z),n=pzAnswers(z).length;
+    o+='<div class="note'+(s==="run"?" good":"")+'"><p><span class="chip '+(s==="run"?"good":s==="wait"?"warn":"")+'">'+(s==="run"?"Being asked until "+z.to:s==="wait"?"Starts on "+z.from+", until "+z.to:"Ended on "+z.to)+"</span></p><p><b>"+esc(z.q)+"</b></p><p class='small'>"+z.opts.map(esc).join(" · ")+"</p>"+
+      "<p class='small muted'>"+(z.n?"Asked in a sample of about "+z.n+" households.":"Asked in every household that is visited.")+" "+n+" answer"+(n===1?"":"s")+" on this tablet so far.</p>"+
+      (s==="run"?'<div class="row"><button data-pzend="'+z.id+'">End it today</button></div>':s==="wait"?'<div class="row"><button data-pzdel="'+z.id+'">Remove it</button></div>':"")+"</div>";}
+  const D=pzDraft(),soon=D.from&&D.from<addD(TODAY,14);
+  o+="<h3 style='margin-top:14px'>A new question</h3>"+(D.err?'<div class="note bad">'+esc(D.err)+"</div>":"")+
+    '<div class="q"><label class="t">The question, as the worker will read it aloud</label><input data-pzf="q" value="'+esc(D.q)+'" maxlength="200" placeholder="For example: At your last visit to the health facility, were you treated with respect?" style="width:100%"></div>'+
+    '<div class="q"><label class="t">The answers (two to four)</label>'+[0,1,2,3].map(i=>'<input data-pzf="o'+i+'" value="'+esc(D.o[i])+'" maxlength="60" placeholder="Answer '+(i+1)+(i>1?" (optional)":"")+'" style="width:100%;margin-bottom:6px">').join("")+'<p class="small muted">The Register adds a last choice by itself: "'+PZNA+'".</p></div>'+
+    '<div class="row"><label>First day <input type="date" data-pzf="from" value="'+esc(D.from)+'"></label><label>Last day <input type="date" data-pzf="to" value="'+esc(D.to)+'"></label>'+inf("First day and last day","The question is asked at home visits from the first day to the last day, both included. A month is usual: in that time the Care Group Volunteers visit each of their households about twice.","A tablet shows the question only after it has connected and received it. Send the question out two to three weeks before the first day.")+"</div>"+
+    '<p class="small '+(soon?"":"muted")+'">'+(soon?"<b>The first day is less than 14 days away.</b> ":"")+"A tablet receives the question at its next sync. Where tablets connect only now and then, send a question out two to three weeks before its first day.</p>"+
+    '<div class="q"><label class="t">Who is asked '+inf("Who is asked","<b>Every household that is visited:</b> the mother or caregiver in each household that has a home visit during the dates is asked once. Best for most questions.","<b>A sample:</b> the Register chooses about the number of households you write, by chance, across all workers, and only they are asked. Use it to take less time in visits. About 100 answers is enough for a rough figure for the whole programme; comparing Care Groups needs far more.")+'</label><div class="seg"><button data-pzwho="all" class="'+(D.who==="all"?"on":"")+'">Every household that is visited</button><button data-pzwho="n" class="'+(D.who==="n"?"on":"")+'">A sample</button></div>'+
+      (D.who==="n"?'<div class="row" style="margin-top:8px"><label>About how many households? <input type="number" data-pzf="n" value="'+esc(D.n)+'" style="width:100px"></label><span class="small muted">'+S.hh.length+" households are on the register today. The Register chooses by chance, and the number answered will be lower, because not every household is visited or at home.</span></div>":"")+"</div>"+
+    '<div class="row"><button class="pri" data-pzadd="1">Send the question out</button></div><p class="small muted">Once a question has been sent out, its words and answers cannot be changed, so that every family hears the same question. One question is asked at a time. To have it in another language, the Translator writes it on the Translations tab, under Pulse survey questions.</p>';
+  return o+"</div>";}
+function pzAdd(){const D=pzDraft(),q=D.q.trim(),o=D.o.map(x=>x.trim()).filter(Boolean),n=Math.floor(+D.n||0);
+  D.err=!q?"Write the question.":o.length<2?"Write at least two answers.":new Set(o.map(x=>x.toLowerCase())).size<o.length?"Two answers are the same.":!D.from||!D.to?"Choose the first and the last day.":D.to<D.from?"The last day is before the first day.":D.to<TODAY?"The last day has already passed.":
+    pzList().some(z=>!(z.to<D.from||z.from>D.to))?"Another question is asked during these dates. One question is asked at a time: choose dates after it ends, or end it first.":D.who==="n"&&n<1?"Write how many households to ask.":"";
+  if(D.err)return;
+  pzCfg().list=pzList().concat([{id:uid("pz"),q,opts:o,from:D.from,to:D.to,n:D.who==="n"?n:0,frac:D.who==="n"?Math.min(1,n/Math.max(1,S.hh.length)):1,set:new Date().toISOString(),by:S.sess.id||"admin"}]);UI.pz=null;}
+document.addEventListener("click",e=>{const el=e.target.closest("[data-pzon],[data-pzwho],[data-pzadd],[data-pzend],[data-pzdel]");if(!el||!S.sess||S.sess.role!=="admin")return;const d=el.dataset;
+  if("pzon" in d)pzCfg().on=d.pzon==="1";
+  else if("pzwho" in d){pzDraft().who=d.pzwho;const y=window.scrollY;render();return window.scrollTo(0,y);}
+  else if("pzadd" in d){pzAdd();if(pzDraft().err){const y=window.scrollY;render();return window.scrollTo(0,y);}}
+  else if("pzend" in d){const z=pzList().find(x=>x.id===d.pzend);if(!z||!confirm("End this question today? The workers stop asking it after their tablets next connect. The answers already given are kept."))return;const y1=addD(TODAY,-1);pzCfg().list=pzList().map(x=>x.id===z.id?Object.assign({},x,{to:y1<x.from?x.from:y1,ended:true}):x);}
+  else if("pzdel" in d){if(!confirm("Remove this question? It has not started yet."))return;pzCfg().list=pzList().filter(x=>x.id!==d.pzdel);}
+  pzSaved();});
+document.addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.pzf;if(!k)return;const D=pzDraft(),v=e.target.value;if(/^o\d$/.test(k))D.o[+k[1]]=v;else D[k]=v;});
+
+/* ---------- Reports ---------- */
+function pzCg(hhId){const h=by("hh",hhId),s=(h&&by("staff",h.chvId))||{},w=s.role==="chw"?s:by("staff",s.chwId)||{};return w.cg;}
+function pzReport(H){if(!pzOn())return "";const L=pzList().filter(z=>pzState(z)!=="wait").sort((a,b)=>a.from<b.from?1:-1);if(!L.length)return "";const ids=new Set(H.map(h=>h.id));
+  let o='<h2 class="rep">Pulse survey</h2>';
+  for(const z of L){const V=pzAnswers(z).filter(v=>ids.has(v.hhId)),A=V.filter(v=>v.pz.a!=="na"),na=V.length-A.length,cnt=(X,i)=>X.filter(v=>v.pz.a===i).length;
+    o+='<div class="card"><h3>'+esc(z.q)+'</h3><p class="small muted">'+(pzState(z)==="run"?"Being asked":"Asked")+" from "+z.from+" to "+z.to+", at home visits"+(z.n?", in a sample of about "+z.n+" households":"")+".</p>";
+    if(!V.length){o+='<p class="muted">No answer has arrived yet.</p></div>';continue;}
+    o+='<div class="tblwrap"><table><tr><th>Answer</th><th class="n">Number</th><th class="n">%</th><th></th></tr>'+z.opts.map((t,i)=>{const p=pct(cnt(A,i),A.length)||0;return "<tr><td>"+esc(t)+'</td><td class="n">'+cnt(A,i)+'</td><td class="n"><b>'+p+'%</b></td><td><div class="meter"><i style="width:'+p+'%"></i></div></td></tr>';}).join("")+"</table></div>"+
+      '<p class="small muted">'+A.length+" households answered."+(na?" In "+na+" more the question was not asked, or the person declined to answer.":"")+(A.length<30?" With fewer than about 30 answers, a percentage can change a great deal with a few more answers.":"")+"</p>";
+    const cgs=[...new Set(A.map(v=>pzCg(v.hhId)).filter(x=>x!=null))].sort((a,b)=>a-b);
+    if(cgs.length>1)o+='<div class="tblwrap"><table><tr><th>Care Group</th>'+z.opts.map(t=>'<th class="n">'+esc(t)+"</th>").join("")+'<th class="n">Answers</th></tr>'+cgs.map(g=>{const G=A.filter(v=>pzCg(v.hhId)===g);return "<tr><td>Care Group "+g+"</td>"+z.opts.map((t,i)=>'<td class="n">'+(pct(cnt(G,i),G.length)||0)+"%</td>").join("")+'<td class="n">'+G.length+"</td></tr>";}).join("")+"</table></div>";
+    o+='<p class="small muted">The CHW or the Care Group Volunteer asks the question herself. Answers about her own work may be more favourable than what families think; the KPC survey gives an independent figure.</p></div>';}
+  return o;}
+
+/* ---------- example data: one question for each example programme, asked during the last three weeks and the next one ---------- */
+function pzExample(){for(const p of S.progs||[]){if(!PGD[p.id])continue;withProg(p.id,()=>{
+    if(!S.cfg.pulse)S.cfg.pulse={on:true,list:[{id:"pz_ex",ex:true,q:"At your last visit to the health facility, were you treated with respect?",opts:["Yes, fully","Partly","No","I have not been in the last 3 months"],from:addD(TODAY,-21),to:addD(TODAY,8),n:0,frac:1,set:addD(TODAY,-40)+"T09:00:00Z",by:"admin"}]};
+    const z=pzList().find(x=>x.ex);if(!z)return;if(!z.ended){z.from=addD(TODAY,-21);z.to=addD(TODAY,8);}   // the example question follows the calendar unless it was ended by hand
+    const R=rng(((PROGS.find(x=>x.id===p.id)||{}).seed||0)+909),seen=new Set(),leave=new Set(S.hh.filter((h,i)=>i%9===4).map(h=>h.id));   // a few households left unasked, so that the question can be tried
+    for(const v of S.v){if(v.date<z.from||v.date>TODAY||seen.has(v.hhId)||leave.has(v.hhId)||!["chw","chv"].includes(v.role))continue;seen.add(v.hhId);
+      const r=R(),g=pzCg(v.hhId)===2?.15:0;v.pz={id:z.id,a:R()<.04?"na":r<.66-g?0:r<.86-g/2?1:r<.93?2:3};}});}}
 /* <<< src/geo <<< */
 
 /* ---------- actions ---------- */
@@ -2886,7 +2980,7 @@ document.addEventListener("click",e=>{
     $("#tapb").onclick=ev=>{ev.stopPropagation();n++;$("#rn").textContent=n;};
     rrT=setInterval(()=>{left--;const l=$("#rl");if(!l){clearInterval(rrT);return;}l.textContent=left;if(left<=0){clearInterval(rrT);F.a.n_rr=n;keep();}},1000);return;}
   if(A==="cleardemo"){S.mode=null;wipe();save();return go("welcome");}
-  if(A==="resetcfg"){const pl=S.cfg.plan,ns=S.cfg.ngSize,cs=S.cfg.cgSize;S.cfg=clone(CFGS[S.cfg.country]||DEFAULT_CFG);if(pl)S.cfg.plan=pl;if(ns)S.cfg.ngSize=ns;if(cs)S.cfg.cgSize=cs;if(curProg())curProg().cfg=S.cfg;save();pushCfg();return render();}
+  if(A==="resetcfg"){const pl=S.cfg.plan,ns=S.cfg.ngSize,cs=S.cfg.cgSize,pz=S.cfg.pulse;S.cfg=clone(CFGS[S.cfg.country]||DEFAULT_CFG);if(pz)S.cfg.pulse=pz;if(pl)S.cfg.plan=pl;if(ns)S.cfg.ngSize=ns;if(cs)S.cfg.cgSize=cs;if(curProg())curProg().cfg=S.cfg;save();pushCfg();return render();}
   if(A==="copycsv"){const I=indicators(people(S.hh)),csv="group,indicator,numerator,denominator,percent\n"+I.map(i=>[i.g,i.label,i.n,i.d,pct(i.n,i.d)??""].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\n");
     const ok=()=>$("#copymsg").textContent="Copied";try{navigator.clipboard.writeText(csv).then(ok,()=>$("#copymsg").textContent="Copy is blocked here");}catch(err){$("#copymsg").textContent="Copy is blocked here";}return;}
 });

@@ -39,7 +39,9 @@ function TRPSTR(){const out=[],seen=new Set(),add=(s,pg,kind)=>{if(!seen.has(s))
   TRCOMMON.forEach(s=>add(s,"_common","Words used on every page"));
   for(const c of CPAGES){add(c.title,c.id,"Page title");add(c.ask,c.id,"Question to ask");c.msgs.forEach(m=>add(m,c.id,"Message"));add(c.commit,c.id,"Commitment to ask for");}
   return out;}
-const TRUSTR=()=>Object.keys(SW).map((s,i)=>({s,pg:"_u"+Math.floor(i/25),kind:"Button, menu or question"}));
+const TRUSTR=()=>{const U=Object.keys(SW).map((s,i)=>({s,pg:"_u"+Math.floor(i/25),kind:"Button, menu or question"})),seen=new Set(U.map(x=>x.s));
+  if(S.cfg&&S.cfg.pulse)for(const z of S.cfg.pulse.list||[])[[z.q,"Pulse survey question"],...z.opts.map(o=>[o,"Pulse survey answer"])].concat([[PZNA,"Pulse survey answer"],["A question from the project. Read it and the answers aloud as they are written, and do not suggest an answer.","Pulse survey instruction"]]).forEach(([s,kind])=>{if(!seen.has(s)){seen.add(s);U.push({s,pg:"_pz",kind});}});
+  return U;};
 const trAll=()=>TRUSTR().concat(TRPSTR());
 const trCount=(l,list)=>list.filter(x=>trTxt(l,x.s)).length;
 /* storing and sending */
@@ -81,7 +83,7 @@ function vTrans(){if(!trCan())return "<h1>Translations</h1><p class='muted'>Only
     '<div class="q"><label class="t">Has a person who speaks '+nm+' from childhood reviewed every line?</label><div class="seg"><button data-trflag="rev" data-v="1" class="'+(trRev(l)?"on":"")+'">Yes, reviewed</button><button data-trflag="rev" data-v="0" class="'+(trRev(l)?"":"on")+'">Not yet</button></div><p class="small muted">'+(trRev(l)?"Marked as reviewed"+(trLg(l).revby?" by "+esc(trLg(l).revby):"")+". The counselling pages no longer carry the label \"draft\".":"Not yet: the counselling pages carry the label \"draft translation, not yet reviewed by a native speaker\".")+"</p></div>"+
     '<p class="small muted">Reports, the Model and Indicators pages, the census form and the administrator\'s pages are not yet available for translation. They stay in English.</p></div>';
   const list=TRUI.set==="u"?U:P,pgs=[...new Set(list.map(x=>x.pg))];if(!pgs.includes(TRUI.pg))TRUI.pg=pgs[0];
-  const title=k=>k==="_common"?"Words used on every page":k[0]==="_"?"Lines "+(+k.slice(2)*25+1)+" to "+Math.min(U.length,(+k.slice(2)+1)*25):cpGet(k).title,miss=k=>list.filter(x=>x.pg===k&&!trTxt(l,x.s)).length,i=pgs.indexOf(TRUI.pg);
+  const title=k=>k==="_common"?"Words used on every page":k==="_pz"?"Pulse survey questions":k[0]==="_"?"Lines "+(+k.slice(2)*25+1)+" to "+Math.min(U.filter(x=>x.pg!=="_pz").length,(+k.slice(2)+1)*25):cpGet(k).title,miss=k=>list.filter(x=>x.pg===k&&!trTxt(l,x.s)).length,i=pgs.indexOf(TRUI.pg);
   const rows=list.filter(x=>x.pg===TRUI.pg&&(!TRUI.miss||!trTxt(l,x.s))),nav='<button data-trgo="'+(pgs[i-1]||"")+'"'+(i>0?"":" disabled")+'>‹ Previous</button><button class="pri" data-trgo="'+(pgs[i+1]||"")+'"'+(i<pgs.length-1?"":" disabled")+">Next ›</button>";
   o+='<div class="card"><h3>Text to translate</h3><div class="seg"><button data-trset="u" class="'+(TRUI.set==="u"?"on":"")+'">Buttons, menus and forms</button><button data-trset="p" class="'+(TRUI.set==="p"?"on":"")+'">Counselling pages</button></div>'+
     '<div class="row" style="margin-top:10px"><select data-trp class="grow">'+pgs.map(k=>'<option value="'+k+'"'+(k===TRUI.pg?" selected":"")+">"+esc(title(k))+(miss(k)?" · "+miss(k)+" to do":"")+"</option>").join("")+"</select>"+nav+"</div>"+
