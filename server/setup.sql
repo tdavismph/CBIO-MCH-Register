@@ -92,6 +92,9 @@ alter table public.cbio_settings enable row level security;
 revoke all on public.cbio_workers, public.cbio_sessions, public.cbio_records, public.cbio_settings from anon, authenticated;
 
 -- Internal: who is signed in with this token.
+alter table public.cbio_workers add column if not exists last_sync timestamptz;   -- build 0.34
+alter table public.cbio_workers add column if not exists sync_wait int;
+
 create or replace function public.cbio_me(p_token text)
 returns public.cbio_workers language plpgsql security definer set search_path = public, extensions as $$
 declare w public.cbio_workers;
@@ -104,9 +107,20 @@ end $$;
 
 create or replace function public.cbio_worker_json(w public.cbio_workers, with_code boolean)
 returns jsonb language sql immutable as $$
-  select jsonb_build_object('id', w.id, 'role', w.role, 'name', w.name, 'village', w.village, 'chwId', w.chw_id, 'cg', w.cg, 'prog', w.prog, 'supId', w.sup_id, 'facId', w.fac_id)
+  select jsonb_build_object('id', w.id, 'role', w.role, 'name', w.name, 'village', w.village, 'chwId', w.chw_id, 'cg', w.cg, 'prog', w.prog, 'supId', w.sup_id, 'facId', w.fac_id,
+                            'sync', w.last_sync, 'wait', w.sync_wait)
          || case when with_code then jsonb_build_object('code', w.code) else '{}'::jsonb end
 $$;
+
+-- When a worker's tablet last connected (build 0.34): the tablet calls this after it has sent its records.
+create or replace function public.cbio_synced(p_token text, p_waiting int)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare me public.cbio_workers;
+begin
+  me := public.cbio_me(p_token);
+  update public.cbio_workers set last_sync = now(), sync_wait = greatest(coalesce(p_waiting, 0), 0) where id = me.id;
+  return jsonb_build_object('ok', true);
+end $$;
 
 -- The CHWs linked to a supervisor or to a health facility account, and whether any are (build 0.22).
 create or replace function public.cbio_my_chws(me public.cbio_workers)
@@ -510,6 +524,8 @@ grant execute on function public.cbio_ping() to anon, authenticated;
 
 revoke execute on function public.cbio_me(text) from public, anon, authenticated;
 revoke execute on function public.cbio_worker_json(public.cbio_workers, boolean) from public, anon, authenticated;
+revoke execute on function public.cbio_synced(text, int) from public;
+grant execute on function public.cbio_synced(text, int) to anon, authenticated;
 revoke execute on function public.cbio_deid(jsonb, text, int) from public, anon, authenticated;
 revoke execute on function public.cbio_programmes_list(text), public.cbio_save_programme(text, jsonb), public.cbio_deid_export(text, bigint) from public;
 grant execute on function public.cbio_programmes_list(text), public.cbio_save_programme(text, jsonb), public.cbio_deid_export(text, bigint) to anon, authenticated;
