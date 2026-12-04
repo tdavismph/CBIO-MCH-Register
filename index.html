@@ -1714,7 +1714,7 @@ function vSet(){
   if(["admin","sup"].includes(S.sess.role))h+=setKpc();
   h+=pzSettings();
   if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included) '+inf("Size of a Neighbor Group","How many households one Care Group Volunteer looks after, counting her own. Ten to fifteen is usual in Care Groups: with more, she cannot visit each household every two weeks.","The Neighbor Groups page uses this number when it proposes groups. It does not change groups that are already fixed.")+'</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
-  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.34. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
+  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.34.1. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
   return h;}
 
 /* >>> src/geo (do not edit here; edit src/geo_core.js, src/geo_mch.js and src/pages.js, then run build.py) >>> */
@@ -2878,6 +2878,30 @@ function pzExample(){for(const p of S.progs||[]){if(!PGD[p.id])continue;withProg
     const R=rng(((PROGS.find(x=>x.id===p.id)||{}).seed||0)+909),seen=new Set(),leave=new Set(S.hh.filter((h,i)=>i%9===4).map(h=>h.id));   // a few households left unasked, so that the question can be tried
     for(const v of S.v){if(v.date<z.from||v.date>TODAY||seen.has(v.hhId)||leave.has(v.hhId)||!["chw","chv"].includes(v.role))continue;seen.add(v.hhId);
       const r=R(),g=pzCg(v.hhId)===2?.15:0;v.pz={id:z.id,a:R()<.04?"na":r<.66-g?0:r<.86-g/2?1:r<.93?2:3};}});}}
+/* Keep the reader's place when the page is redrawn after an answer is touched.
+   On iPad and iPhone the page could jump back to the top: while the old screen is being replaced the page is briefly shorter,
+   the browser moves the view up, and that late move can win over the Register's own scrollTo. Two guards:
+   (1) hold the page's height while it is redrawn; (2) after the redraw, put the view back where the Register last asked for it. */
+(function(){
+  if(typeof render!=="function")return;
+  const st=window.scrollTo.bind(window);let want=null,tick=0;
+  window.scrollTo=function(a,b){want=(a&&typeof a==="object")?(a.top==null?null:a.top):b;return st.apply(null,arguments);};
+  const r0=render;
+  render=function(){
+    const app=document.getElementById("app"),h=app?app.offsetHeight:0,id=++tick;
+    if(app&&h)app.style.minHeight=h+"px";
+    want=null;
+    try{return r0.apply(this,arguments);}
+    finally{requestAnimationFrame(()=>{
+      if(id!==tick)return;
+      if(app)app.style.minHeight="";
+      const w=want;if(w==null)return;
+      const fix=()=>{if(id===tick&&Math.abs(window.scrollY-w)>2)st(0,w);};
+      fix();requestAnimationFrame(fix);
+      setTimeout(()=>{if(id===tick&&w>2&&window.scrollY<=2)st(0,w);},120);
+    });}
+  };
+})();
 /* <<< src/geo <<< */
 
 /* ---------- actions ---------- */
