@@ -46,7 +46,7 @@ begin
       if not exists (select 1 from public.cbio_workers w where w.id = v_cgv and (w.chw_id = me.id or w.id = me.id)) then k := k + 1; continue; end if;
       v_chw := me.id;
     else
-          select coalesce(w.chw_id, w.id) into v_chw from public.cbio_workers w where w.id = v_cgv;
+      select coalesce(w.chw_id, w.id) into v_chw from public.cbio_workers w where w.id = v_cgv;
     end if;
     select w.prog into v_prog from public.cbio_workers w where w.id = v_cgv;
     if me.role in ('admin', 'sup', 'fac') and me.prog is not null and v_prog is distinct from me.prog then k := k + 1; continue; end if;
