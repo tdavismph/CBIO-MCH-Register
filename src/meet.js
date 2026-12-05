@@ -8,7 +8,7 @@ const GM=()=>S.gm||(S.gm=[]);
 const gmMonth=d=>String(d).slice(0,7);
 const gmMine=(kind,by)=>GM().filter(g=>g.kind===kind&&g.by===by).sort((a,b)=>a.date<b.date?1:-1);
 const gmVols=chw=>S.staff.filter(x=>x.role==="chv"&&x.chwId===chw);
-const gmHH=cgv=>S.hh.filter(h=>h.chvId===cgv&&hhElig(h));
+const gmHH=cgv=>S.hh.filter(h=>h.chvId===cgv&&conGrp(h)&&(h.wh?!!(h.cs&&h.cs.m):hhElig(h)));   // build 0.37: a household that stopped home visits only stays on the group session list
 const gmWho=h=>{const P=people([h]),n=P.W.filter(w=>w.preg&&active(w)).map(w=>w.name).concat(P.C.filter(c=>active(c)&&ageD(c)<730).map(c=>c.name+" ("+ageTxt(c)+")"));return h.head+(n.length?": "+n.join(", "):"");};
 function gmNote(){const s=S.sess,m=gmMonth(TODAY);if(!s||(s.role!=="chw"&&s.role!=="chv"))return "";
   if(s.role==="chv"){if(!gmHH(s.id).length||gmMine("ng",s.id).some(g=>gmMonth(g.date)===m))return "";
