@@ -1,0 +1,55 @@
+"""Takes the screenshots for the user manual from the example data of the Register.
+Run a web server at the root of the repository (python3 -m http.server 8771), then: python3 make_shots.py <folder for PNG files>
+Each screenshot is the whole page at a width of 820 CSS pixels; make_manual.py crops them."""
+import asyncio, sys, os
+from playwright.async_api import async_playwright
+OUT = sys.argv[1] if len(sys.argv) > 1 else "png"; os.makedirs(OUT, exist_ok=True)
+URL = os.environ.get("REGISTER_URL", "http://localhost:8771/index.html")
+PREG = "(()=>{const w=S.w.find(x=>x.preg&&active(x)&&by('hh',x.hhId).chvId==='s_chv00');go('person',{kind:'w',id:w.id});window.scrollTo(0,0)})()"
+CHILD = "(()=>{const c=S.c.find(x=>active(x)&&by('hh',x.hhId).chvId==='s_chv00'&&ageD(x)>200);go('person',{kind:'c',id:c.id});window.scrollTo(0,0)})()"
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch()
+        pg = await b.new_page(viewport={"width": 820, "height": 1100}, device_scale_factor=1.5)
+        ev = pg.evaluate
+        async def shot(name): await pg.wait_for_timeout(500); await pg.screenshot(path=os.path.join(OUT, name + ".png"), full_page=True)
+        async def role(r): await pg.select_option("#role", r); await pg.wait_for_timeout(700)
+        async def go(v, f="undefined"): await ev("go('%s',%s);window.scrollTo(0,0)" % (v, f))
+        async def click(txt, nth=0): await pg.locator("#app button", has_text=txt).nth(nth).click(); await pg.wait_for_timeout(400)
+        # the first screens, outside example mode
+        await pg.goto(URL); await pg.wait_for_timeout(2500); await shot("welcome")
+        try: await pg.get_by_text("Sign in", exact=True).first.click(); await shot("signin")
+        except Exception as e: print("signin", e)
+        await pg.goto(URL + "#demo"); await pg.wait_for_timeout(3500); await pg.reload(); await pg.wait_for_timeout(3500)
+        # Care Group Volunteer
+        await role("chv|s_chv00|ke"); await shot("cgv_due")
+        await pg.select_option("#lang", "sw"); await shot("sw_due"); await go("pages", "{pg:'ebf'}"); await shot("sw_page"); await pg.select_option("#lang", "en"); await go("due")
+        await ev("(()=>{const w=S.w.find(x=>x.preg&&active(x)&&by('hh',x.hhId).chvId==='s_chv00');go('visit',{kind:'w',id:w.id,slot:'FW',a:{},cvAsk:true,cva:'y'});window.scrollTo(0,0)})()"); await shot("consent")
+        await go("due"); await click("Start visit"); await shot("visit_blank")
+        await ev("document.querySelectorAll('#app .q')[0].querySelector('button').click()"); await shot("visit_danger")
+        await click("Save"); await shot("after_save")
+        await go("meet"); await shot("cgv_meet"); await click("Record a group session"); await shot("cgv_gm")
+        await go("dash"); await shot("cgv_dash")
+        await go("reg"); await shot("cgv_reg"); await click("Census: new household"); await shot("census")
+        await ev("(()=>{const c=S.c.find(x=>active(x)&&by('hh',x.hhId).chvId==='s_chv00'&&ageD(x)>100&&ageD(x)<200);go('con',{hh:c.hhId,kind:'stop',d:TODAY,scope:'v',how:null,why:['fam'],txt:''});window.scrollTo(0,0)})()"); await shot("stop")
+        await ev("(()=>{const c=S.c.find(x=>active(x)&&by('hh',x.hhId).chvId==='s_chv00'&&ageD(x)>100&&ageD(x)<200);go('counsel',{kind:'c',id:c.id,vid:null,pages:['cf','ebf'],fw:['cf'],i:0,a:{}});window.scrollTo(0,0)})()"); await shot("counsel")
+        await go("pages"); await shot("pages")
+        # Community Health Worker
+        await pg.goto(URL + "#demo"); await pg.wait_for_timeout(3500); await role("chw|s_chw0|ke"); await shot("chw_due")
+        await click("Start visit"); await shot("chw_visit")
+        await go("meet"); await shot("chw_meet"); await click("Record a Care Group meeting"); await shot("chw_gm")
+        await ev(PREG); await shot("person_preg"); await click("Record birth"); await shot("birth")
+        await ev(CHILD); await shot("person_child"); await click("Record death"); await shot("death")
+        await go("refs"); await shot("chw_refs"); await click("Record counter-referral"); await shot("counter")
+        await go("cmap"); await shot("chw_map"); await go("dash"); await shot("chw_dash"); await go("qivc"); await shot("chw_qivc")
+        # Supervisor, facility, census pair
+        await role("sup|s_sup|ke"); await go("due"); await shot("sup_due"); await go("qivc"); await click("New QIVC"); await shot("qnew")
+        await role("fac|s_fac|ke"); await shot("fac_refs")
+        await role("enum|s_enA|ke"); await shot("cz_home"); await click("Start a new household"); await shot("cz_door")
+        # Administrator
+        await role("admin||ke")
+        for v in ["admin", "rep", "ind", "model", "cmap", "ngs", "staff", "trans", "set", "qivc"]: await go(v); await shot("adm_" + v)
+        await go("cmap"); await click("Change the boundary"); await shot("adm_bd")
+        await pg.select_option("#role", index=0); await pg.wait_for_timeout(800); await shot("igha")
+        await b.close()
+asyncio.run(main())

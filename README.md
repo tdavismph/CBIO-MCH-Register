@@ -2,7 +2,9 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.35.** New in 0.35 (**server: run `server/update-0.35.sql`** in the Supabase SQL editor, after `update-0.34.sql`; until it is run, meetings stay on the tablet that recorded them):
+**Status: pilot build 0.39.** Builds 0.36 to 0.39: all 29 counselling pages have a picture drawn for this Register (0.36); consent recorded for each household at the census and before the first home visit, Stop visits and Resume visits, with records withheld from the volunteer and the CHW for a household that declined or stopped (0.37, **server: run `server/update-0.37.sql`**); the three census answers at the door and Kiswahili for the consent screens (0.38); Kiswahili for the text of all 29 counselling pages, shown by default as a draft not yet reviewed by a native speaker (0.39). The user manual was rewritten for build 0.39.
+
+New in 0.35 (**server: run `server/update-0.35.sql`** in the Supabase SQL editor, after `update-0.34.sql`; until it is run, meetings stay on the tablet that recorded them):
 
 - **Looking ahead in counselling.** Until now a counselling page opened only when an answer showed a problem (with three exceptions). Each page now also has one or more windows of the pregnancy or of the child's age (`CPFWD` in `src/pages.js`). Whoever visits inside a window, CHW or Care Group Volunteer, is offered the page, marked "Looking ahead"; once either has recorded it as counselled in that window it is not offered again. Examples: newborn care in the last eight weeks of pregnancy; family planning from 4 weeks to 6 months, in two windows; first foods, safe water and handwashing from 4.5 to 6 months; vitamin A and deworming before 12 and before 18 months. A visit still offers at most four pages. Pages opened by today's answers come first, ordered so that breastfeeding, first foods and family planning are not dropped, and one place is kept for a looking-ahead page when one is due. The windows are drafts for review.
 - **A deworming page** (it has no picture yet).
@@ -229,7 +231,7 @@ Supabase pauses a Free Plan project after about 7 days without database activity
 
 ## Documents
 
-- `docs/CBIO_Home_Visit_Register_User_Manual.pdf`: user manual with screenshots (built by `docs/make_manual.py`)
+- `docs/CBIO_MCH_Register_User_Manual.pdf`: user manual with screenshots, for build 0.39 (screenshots taken from the example data by `docs/make_shots.py`, PDF built by `docs/make_manual.py`)
 - `docs/CBIO_Behaviours_by_Visit.pdf`: behaviours to promote before each visit, for ordering Care Group lessons (built by `docs/make_behaviours_pdf.py`)
 
 ## Files
