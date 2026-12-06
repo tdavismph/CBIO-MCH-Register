@@ -5,7 +5,7 @@
      P: the counselling pages
    What is entered is kept on the server, one row for each programme (cbio_tr_set / cbio_tr_get), and on the tablet in S.trs.
    S.trs[key] = {v, langs:{code:{name, onu, onp, rev, revby, revat, d:{english:[text, who, date]}}}, pend:{code:{lines, flags}}} */
-const TRBUILT={sw:{name:"Kiswahili",d:SW},kri:{name:"Krio",d:KRI,onp:true,opt:true}};   // onp: the counselling pages are On until someone switches them Off
+const TRBUILT={sw:{name:"Kiswahili",d:SW,onp:true},kri:{name:"Krio",d:KRI,onp:true,opt:true}};   // onp: the counselling pages are On until someone switches them Off
 const trKey=()=>S.pid||"_";
 const trRow=()=>{S.trs=S.trs||{};return S.trs[trKey()]||(S.trs[trKey()]={v:"",langs:{},pend:{}});};
 const trLg=l=>{const R=trRow();return R.langs[l]||(R.langs[l]={d:{}});};
