@@ -11,7 +11,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Table, TableStyle, 
 SRC = sys.argv[1] if len(sys.argv) > 1 else "shots"
 OUT = sys.argv[2] if len(sys.argv) > 2 else "CBIO_MCH_Register_User_Manual.pdf"
 HERE = os.path.dirname(os.path.abspath(__file__)); JPG = os.path.join(HERE, "shots"); os.makedirs(JPG, exist_ok=True)
-VER, DATE = "0.39", "6 December 2026"
+VER, DATE = "0.41", "7 December 2026"
 URL = "https://tdavismph.github.io/CBIO-MCH-Register/"
 INK, MUTED, LINE, BAND, ACC = colors.HexColor("#16302b"), colors.HexColor("#5b6b68"), colors.HexColor("#c9d3d1"), colors.HexColor("#e6eeec"), colors.HexColor("#1f66a8")
 st = lambda n, **k: ParagraphStyle(n, fontName=k.pop("font", "Helvetica"), textColor=k.pop("color", INK), **k)
@@ -66,6 +66,8 @@ def footer(c, d):
 doc = SimpleDocTemplate(OUT, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=16 * mm, bottomMargin=17 * mm, title="CBIO+ MCH Register: User Manual", author="Impact Global Health Alliance")
 W = doc.width; S = []; A = S.append
 
+LOCY = (6530, 7534)   # top of "Where visits were recorded" and of its spot-check list on the Reports page for one area (make_shots.py prints them as MARKS1)
+
 # ------------------------------------------------------------------ cover and contents
 A(Spacer(1, 30 * mm)); A(Paragraph("CBIO+ MCH Register", T0)); A(Paragraph("User manual for Care Group Volunteers, Community Health Workers, Supervisors, census pairs, facility staff, Translators and the Administrator", T1))
 A(Paragraph("Version %s (pilot build) · %s · Kenya configuration" % (VER, DATE), P)); A(Spacer(1, 8 * mm))
@@ -104,6 +106,7 @@ A(bullets("<b>Census.</b> Records each house with its location, enrols the house
           "<b>Danger signs and referrals.</b> A danger sign creates a referral at once. Follow-up entries, arrival at the facility and the counter-referral are recorded on the referral.",
           "<b>Counselling pages.</b> 29 pages, each with a picture, an opening question, messages and a commitment to ask for. After a visit the Register offers up to four pages (section 6).",
           "<b>Meetings.</b> The CHW records each Care Group meeting; the volunteer records her monthly group session.",
+          "<b>Where visits are recorded.</b> The tablet notes where it is when a visit is saved, asks the worker when it is far from the house, and reports the result for spot checks (sections 4.8 and 8.2).",
           "<b>Map.</b> Every worker has a map of her households on buildings, roads and landmarks, and can add landmarks.",
           "<b>Births and deaths.</b> A birth record, a death record, and a verbal autopsy that identifies delays in recognising the problem, deciding to seek care, reaching care and receiving care.",
           "<b>Results and reports.</b> Coverage indicators, measured mortality, modelled lives saved and DALYs averted (disability-adjusted life years: years of healthy life gained), worker activity, quality of work, KPC survey results, and lists of women and children who need action.",
@@ -203,6 +206,19 @@ A(Paragraph("4.7 See your results", H2))
 A(Paragraph("<b>My results</b> shows the share of your monthly home visits that were made, and the percentage of your households following each practice you promote. With about 10 households, one family changes a percentage by about 10 points, "
             "so small differences are not meaningful. Below these, <b>My QIVC scores</b> shows the result of each time your CHW or a supervisor observed your work (section 8).", P))
 A(fig("The volunteer's results page (upper part).", ("cgv_dash", (270, 1240)), w=105 * mm, maxh=120 * mm))
+A(Paragraph("4.8 Where the tablet is when a visit is saved", H2))
+A(Paragraph("A home visit is made at the family's home. While a visit form is open, the tablet notes where it is, and that place is kept with the visit when <b>Save</b> is touched. The tablet notes the place only while a visit form is open; "
+            "it does not follow the worker between visits. A line under the Save button says so. This applies to volunteers and CHWs.", P))
+A(Paragraph("When Save is touched more than about 100 metres from the household's house, the Register asks <b>Where are you?</b> and the worker chooses what is true.", P))
+A(table(["Answer", "When to choose it"], [
+    ["I am at the home. The tablet's location is wrong.", "A tablet's location is sometimes wrong, mostly indoors. Choose this only when you are at the home."],
+    ["I met her somewhere else.", "Then touch where: market or shop, health facility, group session or meeting, her place of work or the farm, or somewhere else."],
+    ["I am entering a visit that I made earlier.", "For a day when the tablet had no charge or was not with you. Enter the day of the visit and the reason. The visit is dated to the day it was made."],
+    ["Go back, do not save", "Nothing is saved. The Register counts these, and the count appears in the report."]], [W * .38, W * .62]))
+A(Spacer(1, 6))
+A(fig("The question when the tablet is far from the house.", ("loc_ask", (0, 720)), w=105 * mm, maxh=100 * mm))
+A(Paragraph("The answer is kept with the visit, and the CHW or the supervisor may call on the family to check. <b>A danger sign is never held up by this question:</b> the visit saves at once and the referral is made. "
+            "Enter each visit at the visit; weighing, measuring the arm and looking at the home can only be done properly at the home. With the example data the Register does not read the tablet's real location.", P))
 A(Spacer(1, 8))
 
 # ------------------------------------------------------------------ 5
@@ -242,7 +258,8 @@ A(Paragraph("Two meetings are expected each month. The Meetings tab also shows, 
 A(fig("The CHW's Meetings tab (left) and the form for a meeting (right).", ("chw_meet", (225, 1240)), ("chw_gm", (270, 1340)), maxh=110 * mm))
 A(Paragraph("5.7 See your results", H2))
 A(Paragraph("<b>My results</b> shows the percentage of scheduled visits made on time, the modelled lives saved for the Care Group area, and current coverage of each intervention in the model beside its baseline. "
-            "These figures combine the CHW's visits and her volunteers' visits.", P))
+            "These figures combine the CHW's visits and her volunteers' visits. "
+            "Below them, <b>Where my volunteers' visits were recorded</b> shows, for the last 90 days, how many of each volunteer's visits were saved at the home and how many elsewhere, with a list of households for spot checks (section 8.2).", P))
 A(fig("The CHW's results page (upper part).", ("chw_dash", (270, 1560)), w=100 * mm, maxh=125 * mm))
 A(Spacer(1, 8))
 
@@ -310,7 +327,25 @@ A(steps("Tap <b>Observe</b> on the Due list, or open <b>QIVC</b> and tap <b>New 
 A(fig("The Supervisor's Due list (left) and the start of a new QIVC (right).", ("sup_due", (225, 900)), ("qnew", (225, 760)), maxh=95 * mm))
 A(Paragraph("The Supervisor also has <b>Referrals</b> (she can close a referral as declined or as seen elsewhere), <b>Reports</b> (read only), <b>Counselling pages</b> and the <b>Census map</b>, where she sets the boundary. "
             "Where the Administrator has linked CHWs to a Supervisor, she receives only the records of those CHWs and their volunteers.", P))
-A(Paragraph("8.2 Health facility staff", H2))
+A(Paragraph("8.2 Checking where visits were recorded", H2))
+A(Paragraph("A worker who falls behind could enter visits without going to the household. The section <b>Where visits were recorded</b> on the Reports page (Supervisor and Administrator), and on the CHW's My results page for her own volunteers, helps to find this. "
+            "Facility staff do not see it. With all areas chosen there is one row for each Care Group; choose one area to see one row for each worker.", P))
+A(table(["Column", "Meaning"], [
+    ["At the home", "The tablet was within the set distance of the household's house."],
+    ["Met elsewhere", "The worker answered that she met the mother somewhere else."],
+    ["Tablet far from the home", "The worker answered that she was at the home although the tablet was far from it; or a danger sign visit was saved far from the house, where the question is not asked."],
+    ["Entered later", "The worker answered that she was entering a visit made on an earlier day."],
+    ["No reading, or an uncertain one", "The tablet gave no location (switched off, or permission refused), or one too imprecise to judge (worse than 50 metres). Many of these for one worker deserve a question."],
+    ["Not saved after the question", "The worker touched Go back, do not save."],
+    ["Same place, 3 or more households", "Visits to three or more different households saved from one place that is far from each of them. This is the clearest sign of visits entered from one spot."],
+    ["Form open under 1 minute", "The visit was saved less than a minute after the form was opened."]], [W * .30, W * .70]))
+A(Spacer(1, 6))
+A(fig("Where visits were recorded, for one Care Group in the example data.", ("adm_rep1", (LOCY[0] - 10, min(LOCY[1] - 5, LOCY[0] + 1150))), w=112 * mm, maxh=100 * mm))
+A(Paragraph("<b>Households for a spot check</b> lists the visits that most need a check, with the reason for each, and then two visits recorded at the home for each worker, chosen by a fixed rule each month. "
+            "The supervisor or the CHW calls on some of these families and asks, without accusation, when they were last visited, where, and what was done. The random visits are included so that a check is not a sign of suspicion. "
+            "<b>Use the list for spot checks, not as proof.</b> A tablet's location can be wrong, and a mother is sometimes met at the market or the facility. The record also has limits in the other direction: "
+            "a location can be falsified on some tablets, and a worker at the house can still invent answers. The KPC survey (section 7.3) is the independent check on what the home-visit records say.", P))
+A(Paragraph("8.3 Health facility staff", H2))
 A(Paragraph("Facility staff have four tabs: <b>Referrals</b>, <b>Census map</b>, <b>Reports</b> and <b>Settings</b>. When a referred woman or child arrives, tap <b>Confirm arrival at facility</b>. "
             "After the consultation, tap <b>Record counter-referral</b> and enter the diagnosis, the treatment and instructions, and the date for the follow-up home visit, which then appears on the CHW's Due list. Facility staff cannot change other records.", P))
 A(fig("The facility's Referrals tab (left) and the counter-referral form (right).", ("fac_refs", (225, 900)), ("counter", (270, 720)), maxh=95 * mm))
@@ -349,6 +384,8 @@ A(Paragraph("Three switches on the <b>Settings</b> tab fit the Register to the p
 A(bullets("<b>Malaria-endemic area.</b> When this is off, the questions on treated nets and on malaria testing for fever are not asked, their counselling pages are not offered, and nets are left out of the lives-saved model.",
           "<b>Malaria vaccine.</b> Adds the malaria vaccine doses to the immunization schedule. Check the dose ages against the national schedule before use.",
           "<b>Yellow fever vaccine.</b> Adds the yellow fever dose at 9 months."))
+A(Paragraph("Under <b>Where visits are recorded</b> the Administrator sets the distance, in metres, beyond which a worker is asked where she is (section 4.8). The default is 100. The accuracy that the tablet reports for its own reading and for the census reading of the house is added to this number, "
+            "and a reading less precise than 50 metres is never questioned. Use a larger number where compounds or farms are large. Tell every worker that the place of each visit is recorded.", P))
 A(fig("The area settings.", ("adm_set", (480, 790)), w=112 * mm))
 A(Paragraph("9.5 KPC survey and pulse surveys", H2))
 A(Paragraph("<b>KPC survey.</b> In Settings the Administrator turns the baseline KPC on for the census, and enters up to four planned dates for later rounds. From 14 days before a date, the Overview shows a reminder; <b>Draw the sample</b> then chooses households at random from the Register and shares them among the census pairs. "
@@ -375,6 +412,7 @@ A(table(["Report", "What it shows"], [
     ["4. Worker activity", "Visits made as a share of those expected, for each CHW; for each volunteer when one area is chosen."],
     ["Meetings and group sessions", "Care Group meetings recorded and volunteers present, and group sessions held, by Care Group."],
     ["Consent, and visits stopped", "Households by their latest answer (agreed, group sessions only, not now, declined, census only, stopped, resumed), and the reasons given by those who declined or stopped. Each household is counted once."],
+    ["Where visits were recorded", "For each worker or Care Group, visits saved at the home, elsewhere, far from the home, entered later or without a reading, and a list of households for spot checks (section 8.2). Supervisor and Administrator only."],
     ["5. Quality of work (QIVC)", "Scores in the period, the steps most often not done, and the workers who need the most support."],
     ["6. Action lists (as of today)", "Households with no home visit in the period, open referrals, zero-dose and under-immunized children, and children with low MUAC."],
     ["7. Monthly report for DHIS2", "One value for each indicator and community unit for a chosen month, as a CSV or JSON file for the DHIS2 Import/Export app. The Administrator first enters the DHIS2 codes in Settings."],
@@ -399,6 +437,7 @@ A(table(["Problem", "What to do"], [
     ["The counselling pages appear in English although Kiswahili is chosen.", "The Counselling pages set is switched Off for Kiswahili on the Translations tab, or a line has no translation yet."],
     ["Two workers changed the same record while offline.", "The database keeps the version saved most recently. Visits are separate records and are never overwritten by another worker's visit."],
     ["A tablet is lost or a worker leaves.", "The Administrator sets a new PIN for that worker. The old PIN then cannot sign in, and the lost tablet can no longer send or receive records. Records already stored on the lost tablet can still be opened there with the old PIN while it is offline; the Register cannot erase a tablet remotely."],
+    ["The Register asks \"Where are you?\" although the worker is at the home.", "Choose \"I am at the home\". If it happens often at the same house, the house's location in the census may be wrong: tell the Administrator. If it happens at many houses, the tablet's location setting may be off or imprecise."],
     ["The questions on treated nets or malaria testing do not appear.", "The Malaria-endemic area switch is off for this programme (section 9.4)."],
     ["A meeting, a landmark or a translation stays on one tablet.", "The matching server update file has not been run in the database. The Administrator runs the files in server/ in order."],
     ["The example data appears where real data is expected.", "Tap Leave example mode on the yellow bar, then sign in."]], [W * .36, W * .64]))

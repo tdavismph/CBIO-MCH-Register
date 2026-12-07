@@ -34,6 +34,11 @@ async def main():
         await ev("(()=>{const c=S.c.find(x=>active(x)&&by('hh',x.hhId).chvId==='s_chv00'&&ageD(x)>100&&ageD(x)<200);go('con',{hh:c.hhId,kind:'stop',d:TODAY,scope:'v',how:null,why:['fam'],txt:''});window.scrollTo(0,0)})()"); await shot("stop")
         await ev("(()=>{const c=S.c.find(x=>active(x)&&by('hh',x.hhId).chvId==='s_chv00'&&ageD(x)>100&&ageD(x)<200);go('counsel',{kind:'c',id:c.id,vid:null,pages:['cf','ebf'],fw:['cf'],i:0,a:{}});window.scrollTo(0,0)})()"); await shot("counsel")
         await go("pages"); await shot("pages")
+        # the question when the tablet is far from the house (window.LOCSIM stands in for a real reading with the example data)
+        await ev("window.LOCSIM=800"); await ev("(()=>{const c=S.c.filter(x=>active(x)&&by('hh',x.hhId).chvId==='s_chv00'&&!by('hh',x.hhId).cs&&hhGps(by('hh',x.hhId)))[3];go('visit',{kind:'c',id:c.id,slot:'FC',a:{}});window.scrollTo(0,0)})()"); await pg.wait_for_timeout(500)
+        await ev("""(()=>{for(let k=0;k<6;k++)document.querySelectorAll("#app .q").forEach(q=>{const bs=[...q.querySelectorAll("button")];if(!bs.length||bs.some(b=>b.classList.contains("on")))return;const none=bs.find(b=>/None of the above/.test(b.textContent));(none||bs[bs.length>2?bs.length-1:0]).click();});})()""")
+        await pg.locator('#app button[data-act="savevisit"]').first.click(); await pg.wait_for_timeout(400); await pg.locator('button[data-act="loca"][data-v="e"]').click(); await pg.wait_for_timeout(300)
+        await pg.screenshot(path=os.path.join(OUT, "loc_ask.png")); await ev("window.LOCSIM=0"); await go("due")
         # Community Health Worker
         await pg.goto(URL + "#demo"); await pg.wait_for_timeout(3500); await role("chw|s_chw0|ke"); await shot("chw_due")
         await click("Start visit"); await shot("chw_visit")
@@ -49,6 +54,10 @@ async def main():
         # Administrator
         await role("admin||ke")
         for v in ["admin", "rep", "ind", "model", "cmap", "ngs", "staff", "trans", "set", "qivc"]: await go(v); await shot("adm_" + v)
+        await go("rep"); await pg.wait_for_timeout(600); print("MARKS", await ev("JSON.stringify([...document.querySelectorAll('#app h2,#app h3')].filter(e=>/Where visits were recorded|Households for a spot check|5\\. Quality of work|Where visits are recorded/.test(e.textContent)).map(e=>[e.textContent.slice(0,30),Math.round(e.getBoundingClientRect().top+scrollY)]))"))
+        await go("rep"); await pg.wait_for_timeout(600); await pg.select_option("#rp_area", index=1); await shot("adm_rep1")
+        print("MARKS1", await ev("JSON.stringify([...document.querySelectorAll('#app h2,#app h3')].filter(e=>/Where visits were recorded|Households for a spot check|5\\. Quality of work/.test(e.textContent)).map(e=>Math.round(e.getBoundingClientRect().top+scrollY)))")); await pg.select_option("#rp_area", index=0)
+        await go("set"); await pg.wait_for_timeout(400); print("MARKS", await ev("JSON.stringify([...document.querySelectorAll('#app h3')].filter(e=>/Where visits are recorded|Neighbor Groups and Care Groups|Pulse surveys/.test(e.textContent)).map(e=>[e.textContent.slice(0,30),Math.round(e.getBoundingClientRect().top+scrollY)]))"))
         await go("cmap"); await click("Change the boundary"); await shot("adm_bd")
         await pg.select_option("#role", index=0); await pg.wait_for_timeout(800); await shot("igha")
         await b.close()

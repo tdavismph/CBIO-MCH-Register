@@ -14,9 +14,14 @@ const locM=(a,b)=>{const k=Math.PI/180,x=(b.lon-a.lon)*k*Math.cos((a.lat+b.lat)/
 const hhGps=h=>(h&&(h.gps||(h.cen&&h.cen.gps)))||null;
 const LOCWHERE={mkt:"Market or shop",fac:"Health facility",grp:"Group session or meeting",wrk:"Her place of work or the farm",oth:"Somewhere else"};
 let LOCW=null;
+/* With the example data the device's own location is not read (no permission is asked, and a learner far from the example households is not questioned at every visit):
+   a reading 12 m from the house is assumed, or window.LOCSIM metres from it, which the training lesson on this subject sets. */
+const locDemo=()=>S.mode==="example";
+const locSim=h=>{if(!h)return null;const m=+window.LOCSIM>0?+window.LOCSIM:12;return {lat:+(h.lat+m/111320).toFixed(6),lon:h.lon,acc:8,t:Date.now()};};
+const locFix=h=>LOCW?(LOCW.sim?locSim(h):LOCW.fix):null;
 function locStop(){if(LOCW&&LOCW.id!=null&&navigator.geolocation){try{navigator.geolocation.clearWatch(LOCW.id);}catch(e){}}LOCW=null;}
 function locStart(F){const key=F.kind+"|"+F.id+"|"+F.slot;if(LOCW&&LOCW.key===key)return;locStop();
-  const W=LOCW={key,t0:Date.now(),fix:null,err:"",id:null};if(!S.sess||(S.sess.role!=="chv"&&S.sess.role!=="chw"))return;
+  const W=LOCW={key,t0:Date.now(),fix:null,err:"",id:null};if(!S.sess||(S.sess.role!=="chv"&&S.sess.role!=="chw"))return;if(locDemo()){W.sim=true;return;}
   if(!navigator.geolocation){W.err="none";return;}
   try{W.id=navigator.geolocation.watchPosition(p=>{const g={lat:+p.coords.latitude.toFixed(6),lon:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy),t:Date.now()};
       if(!W.fix||g.acc<=W.fix.acc||g.t-W.fix.t>60000)W.fix=g;},e=>{W.err=e&&e.code===1?"denied":"none";},{enableHighAccuracy:true,maximumAge:0,timeout:30000});}catch(e){W.err="none";}}
@@ -24,13 +29,13 @@ const locFar=(g,h)=>!!(g&&h)&&g.acc<=LOCPOOR&&locM(g,h)>LOCX()+g.acc+(h.acc||0);
 const locAnsOk=F=>F.la==="h"||(F.la==="e"&&!!F.lw&&(F.lw!=="oth"||!!(F.lt||"").trim()))||(F.la==="l"&&!!F.ld&&F.ld<=TODAY&&!!(F.ly||"").trim());
 /* called by saveVisit before anything is saved: true when the worker must answer first */
 function locAsk(F,p){if(!S.sess||(S.sess.role!=="chv"&&S.sess.role!=="chw"))return false;
-  const g=LOCW&&LOCW.fix,h=hhGps(by("hh",p.hhId));if(!locFar(g,h)){F.lq=null;return false;}
+  const h=hhGps(by("hh",p.hhId)),g=locFix(h);if(!locFar(g,h)){F.lq=null;return false;}
   const had=!!F.lq;F.lq={d:Math.round(locM(g,h))};if(locAnsOk(F))return false;F.ltry=had;return true;}
 const locAbKey=()=>"cbio_locab_"+((S.sess&&S.sess.id)||"");
 const locAbGet=()=>{try{return JSON.parse(localStorage.getItem(locAbKey())||"[]");}catch(e){return [];}};
 function locAbAdd(hhId){try{const a=locAbGet();a.push([hhId,TODAY]);localStorage.setItem(locAbKey(),JSON.stringify(a.slice(-50)));}catch(e){}}
 /* called by saveVisit once the visit record exists */
-function locStamp(v,F,p){if(v.role!=="chv"&&v.role!=="chw")return;const W=LOCW,g=W&&W.fix,h=hhGps(by("hh",p.hhId)),o={t0:W?W.t0:null,t1:Date.now()};
+function locStamp(v,F,p){if(v.role!=="chv"&&v.role!=="chw")return;const W=LOCW,h=hhGps(by("hh",p.hhId)),g=locFix(h),o={t0:W?W.t0:null,t1:Date.now()};
   if(g){v.gps={lat:g.lat,lon:g.lon,acc:g.acc};if(h)o.d=Math.round(locM(g,h));else o.n="nohh";}else o.n=(W&&W.err)||"none";
   if(F.lq&&locAnsOk(F)){o.a=F.la;if(F.la==="e"){o.w=F.lw;if((F.lt||"").trim())o.note=F.lt.trim();}if(F.la==="l"){o.ld=F.ld;o.notes=(F.ly||"").trim();o.rec=TODAY;v.date=F.ld;}}
   const ab=locAbGet();if(ab.length){o.ab=ab;try{localStorage.removeItem(locAbKey());}catch(e){}}
@@ -65,9 +70,10 @@ function locSame(vs){const cell=new Map(),out=new Set();for(const v of vs){if(!v
   for(const a of cell.values())if(new Set(a.map(v=>v.hhId)).size>=3)a.forEach(v=>out.add(v.id));return out;}
 const locFast=v=>v.gl.t0&&v.gl.t1&&v.gl.t1-v.gl.t0<LOCFAST&&!v.gl.ld;
 const locNight=v=>{if(!v.gl.t1||v.gl.ld)return false;const hr=new Date(v.gl.t1).getHours();return hr>=22||hr<5;};
-function locRows(vs,workers){const same=locSame(vs),rows=[];
-  for(const w of workers){const mine=vs.filter(v=>v.by===w.id);if(!mine.length)continue;const n=c=>mine.filter(v=>locCls(v)===c).length;
-    rows.push([(w.role==="chw"?"CHW · ":"CGV · ")+w.name,mine.length,n("home"),n("else"),n("dis")+n("far"),n("late"),n("no")+n("unc"),mine.reduce((s,v)=>s+((v.gl.ab||[]).length),0),mine.filter(v=>same.has(v.id)).length,mine.filter(locFast).length]);}
+/* groups: one row for each, {name, ids}. One worker to a row when a single area is chosen; one Care Group to a row for all areas */
+function locRows(vs,groups){const same=locSame(vs),rows=[];
+  for(const w of groups){const mine=vs.filter(v=>w.ids.has(v.by));if(!mine.length)continue;const n=c=>mine.filter(v=>locCls(v)===c).length;
+    rows.push([w.name,mine.length,n("home"),n("else"),n("dis")+n("far"),n("late"),n("no")+n("unc"),mine.reduce((s,v)=>s+((v.gl.ab||[]).length),0),mine.filter(v=>same.has(v.id)).length,mine.filter(locFast).length]);}
   return rows;}
 function locList(vs,workers){const same=locSame(vs),wn=new Map(workers.map(w=>[w.id,w])),out=[],X=LOCX();
   const row=(v,why)=>{const h=by("hh",v.hhId)||{},p=subj(v.kind,v.subj)||{},w=wn.get(v.by)||{};out.push([v.gl.rec||v.date,w.name||"",(h.head||"")+(h.village?" · "+h.village:""),p.name||"",why,v.gl.d!=null?(v.gl.d>=1000?(v.gl.d/1000).toFixed(1)+" km":v.gl.d+" m"):"–"]);};
@@ -83,18 +89,18 @@ function locList(vs,workers){const same=locSame(vs),wn=new Map(workers.map(w=>[w
     (v.gl.ab||[]).forEach(a=>{const h=by("hh",a[0])||{};why.push("Before this visit, a visit to "+(h.head||"a household")+" was not saved after the question ("+a[1]+")");});
     if(why.length)row(v,why.join(". "));}
   /* two visits recorded at the home for each worker, chosen by a fixed rule, so that a check is not a sign of suspicion */
-  for(const w of workers){const ok=vs.filter(v=>v.by===w.id&&locCls(v)==="home"&&!locFast(v)&&!same.has(v.id));if(!ok.length)continue;const r=rng([...(w.id+TODAY.slice(0,7))].reduce((s,c)=>s*31+c.charCodeAt(0)|0,7));
+  if(workers.length<=20)for(const w of workers){const ok=vs.filter(v=>v.by===w.id&&locCls(v)==="home"&&!locFast(v)&&!same.has(v.id));if(!ok.length)continue;const r=rng([...(w.id+TODAY.slice(0,7))].reduce((s,c)=>s*31+c.charCodeAt(0)|0,7));
     const pick=new Set();for(let i=0;i<8&&pick.size<Math.min(2,ok.length);i++)pick.add(ok[Math.floor(r()*ok.length)]);pick.forEach(v=>row(v,"Random check"));}
   return out;}
 const LOCHEAD=["Worker","Visits with a location record","At the home","Met elsewhere","Tablet far from the home","Entered later","No reading, or an uncertain one","Not saved after the question","Same place, 3 or more households","Form open under 1 minute"];
-function locBody(vs,workers,id){const rows=locRows(vs,workers);if(!rows.length)return '<p class="small muted">No visit in this period has a location record yet. Visits saved with build 0.40 or later have one.</p>';
+function locBody(vs,workers,id,groups){const rows=locRows(vs,groups||workers.map(w=>({name:(w.role==="chw"?"CHW · ":"CGV · ")+w.name,ids:new Set([w.id])})));if(!rows.length)return '<p class="small muted">No visit in this period has a location record yet. Visits saved with build 0.40 or later have one.</p>';
   return '<p class="small muted">Since build 0.40 the tablet records where it is when a CHW or volunteer saves a visit, and asks her when it is more than '+LOCX()+' m from the household\'s house (beyond what the accuracy of the two readings could explain). "Tablet far from the home" counts visits where she answered that she was at the home, and danger sign visits, which are never held up by the question. A reading can be wrong, and a family is sometimes met elsewhere: use the list for spot checks with the family, not as proof.</p>'+
-    tbl(id,"Where visits were recorded",LOCHEAD,rows,{num:[1,2,3,4,5,6,7,8,9]})+"<h3>Households for a spot check</h3>"+tbl(id+"l","Households for a spot check",["Recorded","Worker","Household","Woman or child","Why it is listed","Distance"],locList(vs,workers),{cap:40});}
+    tbl(id,"Where visits were recorded",LOCHEAD,rows,{num:[1,2,3,4,5,6,7,8,9]})+"<h3>Households for a spot check</h3>"+tbl(id+"l","Households for a spot check",["Recorded","Worker","Household","Woman or child","Why it is listed","Distance"],locList(vs,workers).slice(0,workers.length<=20?60:20),{cap:40})+'<p class="small muted">'+(workers.length<=20?"The visits that most need a check come first, then two visits recorded at the home for each worker, chosen by a fixed rule each month, so that a check is not a sign of suspicion.":"The 20 visits that most need a check. Choose one area to see every listed visit of that area, with visits chosen for a random check.")+"</p>";}
 function locRep(R,chws){if(!S.sess||(S.sess.role!=="admin"&&S.sess.role!=="sup"))return "";
   const ids=new Set((chws||[]).map(c=>c.id)),workers=S.staff.filter(s=>(s.role==="chw"&&ids.has(s.id))||(s.role==="chv"&&ids.has(s.chwId))),wid=new Set(workers.map(w=>w.id));
   const vs=S.v.filter(v=>locHas(v)&&wid.has(v.by)&&(v.gl.rec||v.date)>=R.a&&(v.gl.rec||v.date)<=R.b);
-  return '<h2 class="rep">Where visits were recorded</h2>'+locBody(vs,chws.length===1?workers:workers.filter(w=>vs.some(v=>v.by===w.id&&(locCls(v)!=="home"||locFast(v)))).concat(workers.filter(w=>w.role==="chw"&&!vs.some(v=>v.by===w.id&&(locCls(v)!=="home"||locFast(v))))),"loc")+
-    (chws.length===1?"":'<p class="small muted">All areas: the table lists each CHW, and each volunteer with at least one visit that was not plainly at the home. Choose one area to list every volunteer.</p>');}
+  const groups=chws.length===1?null:chws.map(c=>({name:"CHW · "+c.name+", and the volunteers of the Care Group",ids:new Set([c.id].concat(workers.filter(w=>w.chwId===c.id).map(w=>w.id)))}));
+  return '<h2 class="rep">Where visits were recorded</h2>'+locBody(vs,workers,"loc",groups)+(chws.length===1?"":'<p class="small muted">All areas: one row for each Care Group. Choose one area to list each worker.</p>');}
 /* the CHW sees the same for her volunteers, for the last 90 days */
 function locChw(){if(!S.sess||S.sess.role!=="chw")return "";const workers=S.staff.filter(s=>s.role==="chv"&&s.chwId===S.sess.id),wid=new Set(workers.map(w=>w.id)),a=addD(TODAY,-90);
   const vs=S.v.filter(v=>locHas(v)&&wid.has(v.by)&&(v.gl.rec||v.date)>=a);
@@ -104,8 +110,8 @@ function locSet(){return '<div class="card"><h3>Where visits are recorded</h3><d
 function locExample(){const B=rng(4107),a=addD(TODAY,-120),wk=Object.keys(LOCWHERE),day=d=>new Date(d+"T00:00:00").getTime();let bad=null;
   for(const v of S.v){if((v.role!=="chv"&&v.role!=="chw")||v.date<a||v.gl)continue;const h=hhGps(by("hh",v.hhId));if(!h)continue;
     const r=B(),t1=Math.round(day(v.date)+(8+B()*9)*3600000),o={t0:Math.round(t1-(4+B()*11)*60000),t1},off=(m)=>{const an=B()*6.283,k=m/111320;return {lat:+(h.lat+k*Math.cos(an)).toFixed(6),lon:+(h.lon+k*Math.sin(an)/Math.cos(h.lat*Math.PI/180)).toFixed(6),acc:5+Math.floor(B()*14)};};
-    if(v.role==="chv"&&!bad&&v.date>=addD(TODAY,-40))bad=v.by;
-    if(bad&&v.by===bad&&v.date>=addD(TODAY,-40)&&B()<.55){const s=by("staff",bad),hs=S.hh.filter(x=>x.chvId===bad&&hhGps(x)),h0=hhGps(hs[0]);v.gps={lat:+(h0.lat+0.0062).toFixed(6),lon:+(h0.lon+0.0041).toFixed(6),acc:9};o.d=Math.round(locM(v.gps,h));o.a="h";o.t0=Math.round(t1-(25+B()*30)*1000);
+    if(v.role==="chv"&&!bad&&v.date>=addD(TODAY,-75))bad=v.by;
+    if(bad&&v.by===bad&&v.date>=addD(TODAY,-75)&&B()<.55){const s=by("staff",bad),hs=S.hh.filter(x=>x.chvId===bad&&hhGps(x)),h0=hhGps(hs[0]);v.gps={lat:+(h0.lat+0.0062).toFixed(6),lon:+(h0.lon+0.0041).toFixed(6),acc:9};o.d=Math.round(locM(v.gps,h));o.a="h";o.t0=Math.round(t1-(25+B()*30)*1000);
       if(o.d<=LOCX()+9+(h.acc||0)){delete o.a;}v.gl=o;continue;}
     if(r<.88){v.gps=off(3+B()*40);o.d=Math.round(locM(v.gps,h));}
     else if(r<.93){v.gps=off(300+B()*1500);o.d=Math.round(locM(v.gps,h));o.a="e";o.w=wk[Math.floor(B()*4)];}
