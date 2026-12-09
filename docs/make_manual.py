@@ -11,7 +11,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Table, TableStyle, 
 SRC = sys.argv[1] if len(sys.argv) > 1 else "shots"
 OUT = sys.argv[2] if len(sys.argv) > 2 else "CBIO_MCH_Register_User_Manual.pdf"
 HERE = os.path.dirname(os.path.abspath(__file__)); JPG = os.path.join(HERE, "shots"); os.makedirs(JPG, exist_ok=True)
-VER, DATE = "0.41", "7 December 2026"
+VER, DATE = "0.44", "9 December 2026"
 URL = "https://tdavismph.github.io/CBIO-MCH-Register/"
 INK, MUTED, LINE, BAND, ACC = colors.HexColor("#16302b"), colors.HexColor("#5b6b68"), colors.HexColor("#c9d3d1"), colors.HexColor("#e6eeec"), colors.HexColor("#1f66a8")
 st = lambda n, **k: ParagraphStyle(n, fontName=k.pop("font", "Helvetica"), textColor=k.pop("color", INK), **k)
@@ -77,7 +77,7 @@ A(Paragraph("<b>Status of this build.</b> Use test data only. Records of real fa
             "All names in the screenshots come from the built-in example data and do not refer to real people.", NOTE))
 A(Paragraph("This manual replaces the manual for version 0.7.4 of the CBIO+ Home Visit Register, the former name of this app.", P))
 A(Paragraph("Contents", H2))
-for x in ["1. What the Register does", "2. Getting started: installing, signing in, working offline, languages", "3. Permission to visit, and stopping visits", "4. Care Group Volunteer: step by step",
+for x in ["1. What the Register does", "2. Getting started: installing, signing in, working offline, languages", "3. Permission to visit, phone numbers and the Contact page", "4. Care Group Volunteer: step by step",
           "5. Community Health Worker: step by step", "6. Counselling pages", "7. Census, map and Neighbor Groups", "8. Supervisor and health facility staff", "9. Administrator: step by step",
           "10. What the reports can tell you", "11. Problems and their solutions", "12. Several partners and countries", "Annex A. Visit schedule"]: A(Paragraph(x, TOC))
 A(PageBreak())
@@ -143,7 +143,7 @@ A(fig("The volunteer's Due list in Kiswahili (left) and a counselling page in Ki
 A(Spacer(1, 8))
 
 # ------------------------------------------------------------------ 3
-A(Paragraph("3. Permission to visit, and stopping visits", H1))
+A(Paragraph("3. Permission to visit, phone numbers and the Contact page", H1))
 A(Paragraph("Taking part is the family's choice. The Register asks for the family's answer at two moments, records it for the household, and acts on it. Every choice starts unanswered, so the worker records what the family says and nothing is assumed.", P))
 A(Paragraph("3.1 At the census", H2))
 A(Paragraph("After the census pair explains the programme at the door, the question <b>Does the household agree?</b> has three answers.", P))
@@ -173,10 +173,51 @@ A(Paragraph("<b>What changes after a family declines or stops.</b> The household
             "An open referral is still followed up, and a danger sign is still acted on: if the family asks for help, help at once. The family may be asked once whether it would now like visits after 12 months, or when a referral brings it back. "
             "<b>Resume visits</b> on the same page records that the family asked to be visited again, and the household returns to the Due list. The Reports count the latest answer of each household and the reasons given (section 10).", P))
 A(Spacer(1, 8))
+A(Paragraph("3.4 A phone number, and agreeing to messages", H2))
+A(Paragraph("When the household agrees at the census, and before the first home visit of a household that has none on record, the Register asks the mother or main caregiver two separate things. "
+            "Each answer starts unanswered, and she may say no to either.", P))
+A(bullets("<b>A phone number</b>, with her permission, and whose phone it is: her own, shared (with her husband, a relative or a neighbour), no phone, or she prefers not to give a number. "
+          "The number is checked against the country's format and kept with the country code (for Kenya, +254). Read it back to her.",
+          "<b>How she prefers to be contacted</b> (text, call or either) and <b>in which language</b>.",
+          "<b>Whether she agrees to receive messages</b> from the project, by text or recorded voice. If she agrees, whether the messages may mention the pregnancy or the child's health, "
+          "or must stay general, because others may read a shared phone."))
+A(fig("The phone and message questions, after the answer Yes before the first home visit.", ("phone_q", None), w=105 * mm, maxh=130 * mm))
+A(Paragraph("The household's record has a card <b>Phone and messages</b>, showing the answers, with <b>Change</b> (or <b>Ask now</b>). Use it when she gives a new number, has no phone any more, or wants the messages to stop. "
+            "She may stop them at any time. A household that declined or stopped visits keeps no number on a volunteer's or a CHW's tablet.", P))
+A(Paragraph("3.5 The Contact page: texts and calls", H2))
+A(Paragraph("The <b>Contact</b> tab lets a Care Group Volunteer, a CHW, a Supervisor or facility staff text or call a family, with the words ready. Nothing on it is required, and nothing on the Due list prompts anyone to use it. "
+            "The CHW uses it routinely; a Supervisor or facility staff use it now and then, for example when the CHW is sick or on leave, or when there is urgent news such as a test result. "
+            "The Register sends nothing itself: <b>Send</b> opens the tablet's messages app with the number and the text filled in, and <b>Call now</b> opens its phone app.", P))
+A(steps("Open <b>Contact</b>. Type part of the name of the mother, the child, the head of household or the village, and tap the person.",
+        "Under <b>What is it about?</b>, tap one of the options offered. They depend on her current status (table below). <b>Other</b> gives only the number, for your own message or a call without a script.",
+        "Tap <b>Text</b> or <b>Call</b>. Text writes the message, starting with her name and yours, in the wording she chose; change anything in [brackets], then tap <b>Send</b>. "
+        "Call shows a short script, the number and <b>Call now</b>.",
+        "For <b>Ask if referral made</b>, record her answer (she went, going today or tomorrow, not yet, no answer). It is kept on the referral as a follow-up entry, so the CHW and the facility see it. "
+        "Other contacts are listed under <b>My recent contacts</b> on that tablet only."))
+A(table(["Option", "Offered when"], [
+    ["Remind about referral; Ask if referral made", "The woman or child has an open referral."],
+    ["Remind about antenatal care", "She is pregnant and has had fewer antenatal visits than expected by now."],
+    ["Birth plan: give birth at the facility", "Her expected date of delivery is within 4 weeks."],
+    ["Ask whether the baby has been born", "More than a week past the expected date, with no birth recorded."],
+    ["Check on the newborn", "The baby is under 28 days old."],
+    ["Remind about vaccination", "A vaccine is more than two weeks overdue (child under 24 months)."],
+    ["Arrange the next home visit", "The next visit is due within a week, or overdue (volunteer and CHW)."],
+    ["Ask about missed group session", "She was not at her volunteer's latest group session."],
+    ["Ask her to come to the health facility", "Always (CHW, Supervisor, facility staff). Do not give a test result by text."],
+    ["Other", "Always."]], [W * .40, W * .60]))
+A(Spacer(1, 4))
+A(fig("The Contact page for a woman with an open referral: the options offered (left), and the text asking whether the referral was made (right).", ("contact_opts", None), ("contact_ref", None)))
+A(Paragraph("A text is offered only when the family agreed to receive messages; otherwise only <b>Call</b> is offered. A household that asked for visits to stop is contacted only about an open referral or urgent news.", P))
+A(Paragraph("<b>My volunteers (CHW only).</b> The second section of the page lists the CHW's own volunteers, with their numbers. The options are: Ask about missed Care Group meeting (when she missed the last one), "
+            "Notify her of referral kept, Notify her of referral not made (open for 2 days or more), Ask her to visit a household, Remind her of the next Care Group meeting, and Other. "
+            "For a referral or a household, the CHW chooses which one, and the message names it. A volunteer's number is recorded by the CHW on this page (or by the Administrator), and kept on the server with her worker record.", P))
+A(fig("A text to a volunteer about a referral not yet made.", ("contact_vol", None), w=100 * mm, maxh=90 * mm))
+A(Paragraph("Both features can be switched off by the Administrator in Settings (section 9.5).", P))
+A(Spacer(1, 8))
 
 # ------------------------------------------------------------------ 4
 A(Paragraph("4. Care Group Volunteer: step by step", H1))
-A(Paragraph("A volunteer has eight tabs: <b>Due list</b>, <b>Register</b>, <b>Referrals</b>, <b>Group session</b>, <b>Counselling pages</b>, <b>Map</b>, <b>My results</b> and <b>Settings</b>.", P))
+A(Paragraph("A volunteer has nine tabs: <b>Due list</b>, <b>Register</b>, <b>Referrals</b>, <b>Contact</b>, <b>Group session</b>, <b>Counselling pages</b>, <b>Map</b>, <b>My results</b> and <b>Settings</b>.", P))
 A(Paragraph("4.1 See who to visit", H2))
 A(Paragraph("The <b>Due list</b> opens first. Each card is one woman or child. The coloured labels say why she or he is on the list. Red cards are urgent (for example an open referral or a baby in the first week of life), "
             "amber cards need attention (for example a vaccine that is overdue), and green cards are visits that are due now. The counts at the top right give the number of each. A line above the list reminds the volunteer when this month's group session is not yet recorded.", P))
@@ -223,7 +264,7 @@ A(Spacer(1, 8))
 
 # ------------------------------------------------------------------ 5
 A(Paragraph("5. Community Health Worker: step by step", H1))
-A(Paragraph("The CHW has nine tabs: <b>Due list</b>, <b>Register</b>, <b>Referrals</b>, <b>Meetings</b>, <b>Counselling pages</b>, <b>Map</b>, <b>QIVC</b>, <b>My results</b> and <b>Settings</b>. Her lists cover all households of her Care Group.", P))
+A(Paragraph("The CHW has ten tabs: <b>Due list</b>, <b>Register</b>, <b>Referrals</b>, <b>Contact</b>, <b>Meetings</b>, <b>Counselling pages</b>, <b>Map</b>, <b>QIVC</b>, <b>My results</b> and <b>Settings</b>. Her lists cover all households of her Care Group.", P))
 A(Paragraph("5.1 The Due list", H2))
 A(Paragraph("The CHW's Due list contains her 10 scheduled visits, every open referral and request for support from her volunteers, follow-up visits after a referral, and any death that still needs a verbal autopsy. "
             "Below these come <b>Priority supervision visits</b> (which volunteer to observe next, section 8) and other home visits due. A line above the list reminds the CHW while the month's Care Group meetings are not yet recorded.", P))
@@ -325,7 +366,7 @@ A(Paragraph("The Due list says whom to observe next. For the Supervisor: one hom
 A(steps("Tap <b>Observe</b> on the Due list, or open <b>QIVC</b> and tap <b>New QIVC</b>.", "Choose the worker observed, what was observed and the date. Watch the whole visit or session without interrupting, then mark each step.",
         "Save, and discuss the result with the worker: first what she did well, then one or two steps to improve. The worker sees her scores under <b>My results</b>."))
 A(fig("The Supervisor's Due list (left) and the start of a new QIVC (right).", ("sup_due", (225, 900)), ("qnew", (225, 760)), maxh=95 * mm))
-A(Paragraph("The Supervisor also has <b>Referrals</b> (she can close a referral as declined or as seen elsewhere), <b>Reports</b> (read only), <b>Counselling pages</b> and the <b>Census map</b>, where she sets the boundary. "
+A(Paragraph("The Supervisor also has <b>Referrals</b> (she can close a referral as declined or as seen elsewhere), <b>Contact</b> (section 3.5), <b>Reports</b> (read only), <b>Counselling pages</b> and the <b>Census map</b>, where she sets the boundary. "
             "Where the Administrator has linked CHWs to a Supervisor, she receives only the records of those CHWs and their volunteers.", P))
 A(Paragraph("8.2 Checking where visits were recorded", H2))
 A(Paragraph("A worker who falls behind could enter visits without going to the household. The section <b>Where visits were recorded</b> on the Reports page (Supervisor and Administrator), and on the CHW's My results page for her own volunteers, helps to find this. "
@@ -346,7 +387,7 @@ A(Paragraph("<b>Households for a spot check</b> lists the visits that most need 
             "<b>Use the list for spot checks, not as proof.</b> A tablet's location can be wrong, and a mother is sometimes met at the market or the facility. The record also has limits in the other direction: "
             "a location can be falsified on some tablets, and a worker at the house can still invent answers. The KPC survey (section 7.3) is the independent check on what the home-visit records say.", P))
 A(Paragraph("8.3 Health facility staff", H2))
-A(Paragraph("Facility staff have four tabs: <b>Referrals</b>, <b>Census map</b>, <b>Reports</b> and <b>Settings</b>. When a referred woman or child arrives, tap <b>Confirm arrival at facility</b>. "
+A(Paragraph("Facility staff have five tabs: <b>Referrals</b>, <b>Contact</b>, <b>Census map</b>, <b>Reports</b> and <b>Settings</b>. When a referred woman or child arrives, tap <b>Confirm arrival at facility</b>. "
             "After the consultation, tap <b>Record counter-referral</b> and enter the diagnosis, the treatment and instructions, and the date for the follow-up home visit, which then appears on the CHW's Due list. Facility staff cannot change other records.", P))
 A(fig("The facility's Referrals tab (left) and the counter-referral form (right).", ("fac_refs", (225, 900)), ("counter", (270, 720)), maxh=95 * mm))
 A(Spacer(1, 8))
@@ -387,12 +428,15 @@ A(bullets("<b>Malaria-endemic area.</b> When this is off, the questions on treat
 A(Paragraph("Under <b>Where visits are recorded</b> the Administrator sets the distance, in metres, beyond which a worker is asked where she is (section 4.8). The default is 100. The accuracy that the tablet reports for its own reading and for the census reading of the house is added to this number, "
             "and a reading less precise than 50 metres is never questioned. Use a larger number where compounds or farms are large. Tell every worker that the place of each visit is recorded.", P))
 A(fig("The area settings.", ("adm_set", (480, 790)), w=112 * mm))
-A(Paragraph("9.5 KPC survey and pulse surveys", H2))
+A(Paragraph("9.5 Phone numbers, the Contact page, KPC survey and pulse surveys", H2))
+A(Paragraph("<b>Phone numbers and contact.</b> Each country decides whether to use these. <b>Ask for phone numbers</b>: off means no phone questions anywhere, and the Contact page is off too; numbers already recorded are kept but not shown. "
+            "<b>Contact page (texts and calls)</b>: off means no Contact tab, and the phone question asks only for the number. If the Contact page is switched on after the census has started, families already asked were not asked about messages: their workers ask them with Phone and messages on the household's record.", P))
+A(fig("The Phone numbers and contact switches in Settings.", ("set_phone", None), w=105 * mm, maxh=70 * mm))
 A(Paragraph("<b>KPC survey.</b> In Settings the Administrator turns the baseline KPC on for the census, and enters up to four planned dates for later rounds. From 14 days before a date, the Overview shows a reminder; <b>Draw the sample</b> then chooses households at random from the Register and shares them among the census pairs. "
             "The KPC report compares each round with the figures from home-visit records (section 10).", P))
 A(Paragraph("<b>Pulse surveys.</b> With pulse surveys enabled, the Administrator writes one question with two to four answers and its first and last day. The CHW or volunteer asks it once in each household visited, after the danger signs, and never when a danger sign is found. "
             "The Register adds a last choice, \"Not asked, or declined to answer\". A tablet receives the question at its next sync, so send a question out two to three weeks before its first day where tablets connect only now and then. Results appear on the Reports page.", P))
-A(fig("Pulse surveys in Settings.", ("adm_set", (4740, 5500)), w=112 * mm, maxh=95 * mm))
+A(fig("Pulse surveys in Settings.", ("adm_set", (5036, 5796)), w=112 * mm, maxh=95 * mm))
 A(Paragraph("9.6 Translations", H2))
 A(Paragraph("The Translator and the Administrator have a <b>Translations</b> tab. Two sets of text can be translated: the buttons, menus and questions of the forms, and the counselling pages. Each language has an On/Off switch for each set and a Reviewed switch. "
             "While a set is Off, only the Translator and the Administrator see the translation, to check it. Until a person who speaks the language from childhood has reviewed every line, the counselling pages carry the label \"draft translation, not yet reviewed by a native speaker\". "
@@ -417,10 +461,12 @@ A(table(["Report", "What it shows"], [
     ["6. Action lists (as of today)", "Households with no home visit in the period, open referrals, zero-dose and under-immunized children, and children with low MUAC."],
     ["7. Monthly report for DHIS2", "One value for each indicator and community unit for a chosen month, as a CSV or JSON file for the DHIS2 Import/Export app. The Administrator first enters the DHIS2 codes in Settings."],
     ["8. KPC survey and home-visit records", "Each KPC round with its 95% confidence interval, beside the figure from home-visit records. A home-visit figure outside the interval is flagged, since it may show under-reporting or over-reporting during home visits."],
-    ["Pulse survey", "Answers to each question, by Care Group."]], [W * .28, W * .72]))
+    ["Pulse survey", "Answers to each question, by Care Group."],
+    ["Phone numbers and messages", "Households still in contact: asked about a phone, numbers recorded (of which shared), no phone, preferred not to give one; agreed to messages (of which general wording only), declined messages."]], [W * .28, W * .72]))
 A(Spacer(1, 8))
 A(fig("Report 1, Programme summary (upper part).", ("adm_rep", (270, 1500)), w=105 * mm, maxh=125 * mm))
-A(fig("The report on consent and visits stopped.", ("adm_rep", (6460, 7190)), w=112 * mm, maxh=95 * mm))
+A(fig("The report on consent and visits stopped.", ("adm_rep", (6460, 7170)), w=112 * mm, maxh=95 * mm))
+A(fig("The report on phone numbers and messages.", ("adm_rep", (7172, 7610)), w=112 * mm, maxh=80 * mm))
 A(Paragraph("<b>How lives saved is calculated.</b> For each intervention the model takes the change in coverage from the baseline to the current level, the share of deaths from the causes the intervention acts on, and its published effect size, in three age bands (0 to 27 days, 1 to 23 months and 24 to 59 months). "
             "It is a simplified form of the Lives Saved Tool method and gives a modelled figure with a range, not a count of deaths prevented. The Model tab shows every input, and values marked \"assumed\" should be replaced with project baseline data.", P))
 A(Spacer(1, 8))

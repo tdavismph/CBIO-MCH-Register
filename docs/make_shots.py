@@ -60,5 +60,17 @@ async def main():
         await go("set"); await pg.wait_for_timeout(400); print("MARKS", await ev("JSON.stringify([...document.querySelectorAll('#app h3')].filter(e=>/Where visits are recorded|Neighbor Groups and Care Groups|Pulse surveys/.test(e.textContent)).map(e=>[e.textContent.slice(0,30),Math.round(e.getBoundingClientRect().top+scrollY)]))"))
         await go("cmap"); await click("Change the boundary"); await shot("adm_bd")
         await pg.select_option("#role", index=0); await pg.wait_for_timeout(800); await shot("igha")
+        # build 0.43/0.44: phone number and messages, the Contact page, and its Settings
+        await pg.goto(URL + "#example"); await pg.wait_for_timeout(3500); await role("chv|s_chv00|ke")
+        await ev("(()=>{const w=S.w.find(x=>x.preg&&active(x)&&by('hh',x.hhId).chvId==='s_chv00');const h=by('hh',w.hhId);delete h.ph;h.con=(h.con||[]).filter(e=>e.k!=='msg');go('visit',{kind:'w',id:w.id,slot:'FW',a:{},cvAsk:true,cva:'y',phs:'sh',pref:'v',plang:'Kiswahili',msg:'y',mh:'g',keep:{f_phn:'0712 555 123'}});window.scrollTo(0,0)})()")
+        await pg.wait_for_timeout(500); await pg.locator("#app .card").first.screenshot(path=os.path.join(OUT, "phone_q.png"))
+        await role("chw|s_chw0|ke")
+        await ev("(()=>{const vs=S.staff.filter(x=>x.role==='chv'&&x.chwId===S.sess.id&&x.ph);const h=myHH().find(x=>vs.some(v=>v.id===x.chvId)&&conContact(x)&&conVis(x)&&S.w.some(w=>w.hhId===x.id&&w.preg&&active(w)));const w=S.w.find(x=>x.hhId===h.id&&x.preg&&active(x));h.ph={st:'own',n:'+254712000777',d:TODAY,by:h.chvId,pref:'t',lang:'Kiswahili'};h.con=(h.con||[]).filter(e=>e.k!=='msg').concat([{k:'msg',a:'y',hl:'h',d:TODAY}]);const r=put('r',{id:uid('r'),kind:'w',subj:w.id,hhId:h.id,date:addD(TODAY,-3),reason:'Swelling of face or hands',by:S.sess.id,st:'open'});window.__shot={w:w.id,v:h.chvId,r:r.id};go('contact',{kind:'w',pid:w.id,opt:'rask',how:'text'});window.scrollTo(0,0)})()")
+        await ev("[...document.querySelectorAll('body *')].forEach(e=>{const p=getComputedStyle(e).position;if(p==='sticky'||p==='fixed')e.style.position='static'})")   # no sticky bar over the element shots
+        await pg.wait_for_timeout(500); await pg.locator("#app .card").last.screenshot(path=os.path.join(OUT, "contact_ref.png")); await pg.locator("#app .card", has_text="What is it about?").first.screenshot(path=os.path.join(OUT, "contact_opts.png"))
+        await ev("go('contact',{sec:'v',vid:__shot.v,opt:'vnot',pick:__shot.r,how:'text'});window.scrollTo(0,0)"); await pg.wait_for_timeout(500); await pg.locator("#app .card").last.screenshot(path=os.path.join(OUT, "contact_vol.png"))
+        await ev("go('contact',{});window.scrollTo(0,0)"); await shot("contact_list")
+        await role("admin||ke"); await go("set"); await pg.wait_for_timeout(400)
+        await pg.locator("#app .card", has_text="Phone numbers and contact").first.screenshot(path=os.path.join(OUT, "set_phone.png"))
         await b.close()
 asyncio.run(main())

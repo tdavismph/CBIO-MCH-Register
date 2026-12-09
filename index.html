@@ -832,6 +832,7 @@ function renderBar(){
   const tabs=s.role==="igha"?[["igha","Countries"],["rep","Reports"]]:s.role==="tr"?[["trans","Translations"],["pages","Counselling pages"],["set","Settings"]]:s.role==="sup"?[["due","Due list"],["refs","Referrals"],["contact","Contact"],["qivc","QIVC"],["rep","Reports"],["pages","Counselling pages"],["cmap","Census map"],["set","Settings"]]:s.role==="fac"?[["refs","Referrals"],["contact","Contact"],["cmap","Census map"],["rep","Reports"],["set","Settings"]]:s.role==="enum"?[["czhome","Census"],["czback","Call-backs"],["cmap","Census map"],["set","Settings"]]:s.role==="admin"?[["admin","Overview"],["rep","Reports"],["qivc","QIVC"],["ind","Indicators"],["model","Model"],["reg","Register"],["refs","Referrals"],["cmap","Census map"],["ngs","Neighbor Groups"],["pages","Counselling pages"],["staff","Workers"],["trans","Translations"],["set","Settings"]]:
     [["due","Due list"],["reg","Register"],["refs","Referrals"],["contact","Contact"],["meet",s.role==="chw"?"Meetings":"Group session"],["pages","Counselling pages"],["cmap","Map"]].concat(s.role==="chw"?[["qivc","QIVC"]]:[],[["dash","My results"],["set","Settings"]]);
   if(g){$("#who").textContent="";$("#nav").innerHTML="";return;}
+  if(!ctOn())for(let i=tabs.length-1;i>=0;i--)if(tabs[i][0]==="contact")tabs.splice(i,1);   // build 0.44: the Contact page can be switched off in Settings
   $("#nav").innerHTML=tabs.map(x=>'<button class="tab'+(UI.view===x[0]?" on":"")+'" data-go="'+x[0]+'">'+esc(t(x[1]))+"</button>").join("");
 }
 function render(){if(VIX)VIX.memo=null;
@@ -1725,10 +1726,11 @@ function vSet(){
     (adm2?'<p class="small muted">Saved as you type, with the programme\'s other settings.</p>':'<p class="small muted">Only the administrator can change these.</p>')+"</div>";}
   h+=exSwitch();
   if(["admin","sup"].includes(S.sess.role))h+=setKpc();
+  h+=phSettings();
   h+=pzSettings();
   if(S.sess.role==="admin")h+=locSet();
   if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included) '+inf("Size of a Neighbor Group","How many households one Care Group Volunteer looks after, counting her own. Ten to fifteen is usual in Care Groups: with more, she cannot visit each household every two weeks.","The Neighbor Groups page uses this number when it proposes groups. It does not change groups that are already fixed.")+'</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
-  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.43. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
+  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.44. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
   return h;}
 
 /* >>> src/geo (do not edit here; edit src/geo_core.js, src/geo_mch.js and src/pages.js, then run build.py) >>> */
@@ -3133,7 +3135,11 @@ const PHRULES={Kenya:{cc:"254",n:9,ex:"0712 345 678",txt:"A Kenya mobile number 
   Ghana:{cc:"233",n:9,ex:"024 123 4567",txt:"A Ghana mobile number has 10 digits and starts with 0, for example 024 123 4567."},
   "Sierra Leone":{cc:"232",n:8,ex:"076 123 456",txt:"A Sierra Leone mobile number has 9 digits and starts with 0, for example 076 123 456."}};
 const phRule=()=>PHRULES[(S.cfg&&S.cfg.country)||"Kenya"]||PHRULES.Kenya;
-const phOn=()=>window.PHASK!==false;
+/* build 0.44: Settings switches, per programme. S.cfg.phone: ask for phone numbers (on unless switched off). S.cfg.contact: the Contact page,
+   and with it the questions about messages, contact preference and language (on unless switched off). */
+const phCfg=()=>!(S.cfg&&S.cfg.phone===false);                // the Settings switch alone
+const phOn=()=>window.PHASK!==false&&phCfg();                  // the questions (PHASK=false: older training lessons)
+const ctOn=()=>phCfg()&&!(S.cfg&&S.cfg.contact===false);
 /* a number typed in any usual way (spaces, dashes, 0…, country code…, +country code…) is kept as +country code and the subscriber digits */
 function phNorm(s){const t=String(s||"").replace(/[\s\-().]/g,"");if(!t)return null;const R=phRule();
   const m=t.match(new RegExp("^\\+?"+R.cc+"(\\d{"+R.n+"})$"))||t.match(new RegExp("^0(\\d{"+R.n+"})$"));return m?"+"+R.cc+m[1]:null;}
@@ -3145,7 +3151,7 @@ function msgOk(h){const m=msgState(h),s=h&&h.con?conState(h):null;return !!(h&&h
 const phTxt=h=>{if(!phHas(h))return "Not asked yet";const x=h.ph;return x.n?phShow(x.n)+" ("+(x.st==="sh"?"shared":"her own")+(x.pref?", prefers "+PHPREF[x.pref].toLowerCase():"")+(x.lang?", "+x.lang:"")+")":PHST[x.st];};
 const msgTxt=h=>{const m=msgState(h);return !m?"Not asked yet":m.a==="y"?"Agreed"+(m.hl==="g"?", general wording only":", may mention the pregnancy or the child's health"):"Declined";};
 /* what is missing in one set of answers: {phs, phn, msg, mh} */
-function phMiss(a){if(!a.phs)return true;if(a.phs==="own"||a.phs==="sh"){if(!phNorm(a.phn))return true;if(!a.pref||!a.plang)return true;if(!a.msg)return true;if(a.msg==="y"&&!a.mh)return true;}return false;}
+function phMiss(a){if(!a.phs)return true;if(a.phs==="own"||a.phs==="sh"){if(!phNorm(a.phn))return true;if(!ctOn())return false;if(!a.pref||!a.plang)return true;if(!a.msg)return true;if(a.msg==="y"&&!a.mh)return true;}return false;}
 /* the questions. tg names where the answers are kept: "a" for the census form (UI.f.a), "f" for the visit and edit forms (UI.f) */
 function phQs(a,miss,tg){const num=a.phs==="own"||a.phs==="sh",K=(UI.f&&UI.f.keep)||{},nv=K.f_phn??(a.phn||""),bad=num&&nv&&!phNorm(nv),R=phRule();
   const sg=(k,opts)=>'<div class="seg">'+Object.entries(opts).map(o=>'<button data-pha="'+k+'" data-pht="'+tg+'" data-v="'+o[0]+'" class="'+(a[k]===o[0]?"on":"")+'">'+esc(t(o[1]))+"</button>").join("")+"</div>";
@@ -3153,8 +3159,8 @@ function phQs(a,miss,tg){const num=a.phs==="own"||a.phs==="sh",K=(UI.f&&UI.f.kee
   let o='<h3>'+esc(t("Phone number"))+'</h3><div class="say">'+esc(t("May we write down a phone number where the project can reach you? It is kept private, with the family's health record. You may say no."))+"</div>"+
     qq("Her answer",sg("phs",PHST),miss(!a.phs),"Shared: a phone that her husband, a relative or a neighbour also uses.")+
     (num?qq("Phone number",'<input id="f_phn" value="'+esc(nv)+'" placeholder="'+esc(R.ex)+'" inputmode="tel" style="max-width:240px">',miss(!phNorm(nv)),R.txt)+(bad?'<p class="small" style="color:#a33">'+esc(t("This does not look like a mobile number for this country. Read it back to her and check it."))+"</p>":""):"");
-  if(num)o+=qq("How does she prefer to be contacted?",sg("pref",PHPREF),miss(!a.pref))+qq("Language for calls and messages",sg("plang",Object.fromEntries(phLangs().map(x=>[x,x]))),miss(!a.plang));
-  if(num){o+='<h3>'+esc(t("Messages"))+'</h3><div class="say">'+esc(t("From time to time the project may send a short text or a recorded voice message to this phone, for example to remind you of something you agreed with your volunteer, of a vaccination, or of a visit to the clinic. It is free to receive. You may ask us to stop at any time. Would you like to receive these messages?"))+"</div>"+
+  if(num&&ctOn())o+=qq("How does she prefer to be contacted?",sg("pref",PHPREF),miss(!a.pref))+qq("Language for calls and messages",sg("plang",Object.fromEntries(phLangs().map(x=>[x,x]))),miss(!a.plang));
+  if(num&&ctOn()){o+='<h3>'+esc(t("Messages"))+'</h3><div class="say">'+esc(t("From time to time the project may send a short text or a recorded voice message to this phone, for example to remind you of something you agreed with your volunteer, of a vaccination, or of a visit to the clinic. It is free to receive. You may ask us to stop at any time. Would you like to receive these messages?"))+"</div>"+
       qq("Her answer",sg("msg",MSGA),miss(!a.msg));
     if(a.msg==="y")o+=(a.phs==="sh"?'<div class="note">'+esc(t("This phone is shared. Others may read the messages."))+"</div>":"")+
       '<div class="say">'+esc(t("Other people sometimes read the messages on a phone. May the messages mention your pregnancy or your child's health, or should they be general, such as: \"Remember what you agreed with your volunteer\"?"))+"</div>"+
@@ -3164,6 +3170,7 @@ function phQs(a,miss,tg){const num=a.phs==="own"||a.phs==="sh",K=(UI.f&&UI.f.kee
 function phSave(h,a){if(!h||!a||!a.phs)return;const num=a.phs==="own"||a.phs==="sh";
   h.ph=Object.assign({st:a.phs,n:num?phNorm(a.phn):null,d:TODAY,by:S.sess.id},num?{pref:a.pref,lang:a.plang}:{});
   const m=msgState(h),na=num?a.msg:"n",nh=na==="y"?a.mh:undefined;
+  if(!ctOn()){put("hh",h);return;}
   if(num||m){if(!m||m.a!==na||(m.hl||null)!==(nh||null))conSet(h,Object.assign({k:"msg",a:na},nh?{hl:nh}:{}));else put("hh",h);}else put("hh",h);}
 /* the census: a card shown when the household agrees ("Yes"); a CHW or a volunteer who adds a household is always asked */
 const phCensusAsk=F=>phOn()&&(S.sess.role!=="enum"||(F.a.out!==undefined&&CZOUT[F.a.out][0]==="home"&&F.a.agree===1));
@@ -3176,7 +3183,7 @@ function phVisit(F,h){if(!phOn()||!(F.cva==="y"||F.cva==="g"))return "";
   return phQs(F,k=>F.cvtried&&k,"f");}
 /* the record: the answers on record, and a button to change them */
 const phMay=()=>["chv","chw","sup","admin","fac"].includes(S.sess.role);
-function phCard(h){if(!h||!conContact(h))return "";
+function phCard(h){if(!h||!conContact(h)||!phCfg())return "";
   return '<div class="card"><div class="row"><h3 class="grow" style="margin:0">'+esc(t("Phone and messages"))+"</h3>"+(phMay()?'<button data-phe="'+h.id+'">'+esc(t(phHas(h)?"Change":"Ask now"))+"</button>":"")+"</div>"+
     "<p>"+esc(t("Phone"))+": <b>"+esc(phTxt(h))+"</b><br>"+esc(t("Messages"))+": <b>"+esc(msgTxt(h))+"</b>"+(h.ph&&h.ph.d?'<br><span class="small muted">Recorded '+esc(h.ph.d)+((by("staff",h.ph.by)||{}).name?" by "+esc(by("staff",h.ph.by).name):"")+"</span>":"")+"</p></div>";}
 function vPh(){const F=UI.f,h=by("hh",F.hh);
@@ -3189,18 +3196,24 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
   if(d.phs){stash();const F=UI.f;F.phn=val("f_phn");if(phMiss(F)){F.tried=1;return keep();}const h=by("hh",F.hh);phSave(h,F);
     const bk=F.back;if(F.bv==="contact"){if(bk&&bk.keep)delete bk.keep.f_phn;return go("contact",bk);}return bk&&bk.kind?go("person",{kind:bk.kind,id:bk.id}):go("reg");}});
 /* reports: how many households a message could reach */
-function phRep(chws){const ok=new Set(),ids=new Set((chws||[]).map(c=>c.id));for(const s of S.staff)if(ids.has(s.id)||ids.has(s.chwId))ok.add(s.id);
+function phRep(chws){if(!phCfg())return "";const ok=new Set(),ids=new Set((chws||[]).map(c=>c.id));for(const s of S.staff)if(ids.has(s.id)||ids.has(s.chwId))ok.add(s.id);
   const H=S.hh.filter(h=>(!ids.size||ok.has(h.chvId))&&conContact(h)&&(hhElig(h)||phHas(h)));if(!H.length)return "";
   const c=f=>H.filter(f).length,row=(l,f)=>"<tr><td>"+esc(l)+'</td><td class="n">'+c(f)+"</td></tr>";
   return '<h2>Phone numbers and messages</h2><div class="card"><p class="small muted">Households still in contact with the project.</p><div class="tblwrap"><table><tr><th></th><th>Households</th></tr>'+
     [row("Asked about a phone",phHas),row("Number recorded",h=>!!(h.ph&&h.ph.n)),row("of which a shared phone",h=>!!(h.ph&&h.ph.n&&h.ph.st==="sh")),row("No phone",h=>!!(h.ph&&h.ph.st==="none")),row("Preferred not to give a number",h=>!!(h.ph&&h.ph.st==="dec")),
-     row("Agreed to messages",msgOk),row("of which general wording only",h=>msgOk(h)&&msgState(h).hl==="g"),row("Declined messages",h=>{const m=msgState(h);return !!(m&&m.a==="n"&&h.ph&&h.ph.n);})].join("")+"</table></div></div>";}
+    ].concat(ctOn()?[row("Agreed to messages",msgOk),row("of which general wording only",h=>msgOk(h)&&msgState(h).hl==="g"),row("Declined messages",h=>{const m=msgState(h);return !!(m&&m.a==="n"&&h.ph&&h.ph.n);})]:[]).join("")+"</table></div></div>";}
 /* example data: numbers and answers for most households, so that the records and the report have something to show */
 function phExample(){const R=phRule(),pre={Kenya:["71","72","79","11","70","74"],Ghana:["24","54","55","20","50","27"],"Sierra Leone":["76","77","78","30","88","99"]}[(S.cfg||{}).country]||["71"];let i=0;
   for(const h of S.hh){if(!hhElig(h)||!conContact(h))continue;i++;const r=(i*37)%100,d=(h.cen&&h.cen.d)||h.reg||TODAY,by=h.chvId;
     if(r<14){h.ph={st:"none",n:null,d,by};continue;}if(r<18){h.ph={st:"dec",n:null,d,by};continue;}
     const n="+"+R.cc+pre[i%pre.length]+String(10000000+((i*7919)%90000000)).slice(-(R.n-2)),L=phLangs();h.ph={st:r<40?"sh":"own",n,d,by,pref:["t","v","e"][i%3],lang:L[r%5===0?0:Math.min(1,L.length-1)]};
     const e={k:"msg",a:r<86?"y":"n",d,by,t:9};if(e.a==="y")e.hl=r<40||r%3===0?"g":"h";h.con=(h.con||[]).concat([e]);}}
+/* Settings (Administrator): the two switches */
+function phSettings(){if(S.sess.role!=="admin")return "";const c=S.cfg,sw=(k,on)=>'<div class="seg"><button data-phset="'+k+'" data-v="1" class="'+(on?"on":"")+'">On</button><button data-phset="'+k+'" data-v="0" class="'+(on?"":"on")+'">Off</button></div>';
+  let o='<div class="card"><h3>Phone numbers and contact ('+esc(c.country)+')</h3><div class="q"><label class="t">Ask for phone numbers '+inf("Ask for phone numbers","On: at the census and at the first home visit, the mother or caregiver is asked, with her permission, for a phone number and whose phone it is. The household's record shows it, and Reports counts the numbers recorded.","Off: no phone questions anywhere, and the Contact page is off too. Numbers already recorded are kept, but not shown.")+"</label>"+sw("phone",c.phone!==false)+"</div>";
+  if(c.phone!==false)o+='<div class="q"><label class="t">Contact page (texts and calls) '+inf("Contact page","On: CGVs, CHWs, Supervisors and facility staff have a Contact tab, from which they may text or call a family (and a CHW her volunteers), with the words ready. The phone question also asks whether she agrees to receive messages, how she prefers to be contacted and in which language.","Off: no Contact tab, and the phone question asks only for the number. Some countries may choose not to use texts and calls.","Families asked before this was switched on were not asked about messages: use Phone and messages on the household's record to ask them.")+"</label>"+sw("contact",c.contact!==false)+"</div>";
+  return o+"</div>";}
+document.addEventListener("click",e=>{const el=e.target.closest("[data-phset]");if(!el||!S.sess||S.sess.role!=="admin")return;S.cfg[el.dataset.phset]=el.dataset.v==="1";pzSaved();});
 /* ---------- Contact: text or call a family, or a volunteer (build 0.43) ----------
    A page that a CGV, a CHW, a Supervisor or facility staff may use (never must) to text or call a mother or caregiver, and on which a CHW may text
    or call one of her own volunteers. The CHW is the one who does this routinely; a Supervisor or facility staff use it only now and then
@@ -3211,7 +3224,7 @@ function phExample(){const R=phRule(),pre={Kenya:["71","72","79","11","70","74"]
    An answer to "Did you go?" is kept on the referral as a follow-up entry, so the CHW and the facility see it. Every other contact is
    kept in a short list on this tablet only (it is not sent to the server).
    A text is offered only when the family agreed to receive messages (hh.con, k:"msg"), in the wording they chose (health or general). */
-const CTOK=()=>["chv","chw","sup","fac"].includes(S.sess.role);
+const CTOK=()=>ctOn()&&["chv","chw","sup","fac"].includes(S.sess.role);
 const CTROLE={chv:"your Care Group Volunteer",chw:"your Community Health Worker",sup:"from the community health project",fac:"from the health facility"};
 const ctFirst=n=>String(n||"").trim().split(/\s+/)[0]||"";
 const ctMe=()=>(by("staff",S.sess.id)||{}).name||"";
@@ -3346,8 +3359,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-ct]");if(!
   if(d.ct==="vphsave"){const v=by("staff",F.vid),n=phNorm(val("f_vph"));if(!n){MAPUI.note=[phRule().txt,"bad"];return keep();}ctStaffPh(v,n);F.vph=false;if(F.keep)delete F.keep.f_vph;MAPUI.note=["Saved: "+v.name+", "+phShow(n)+".","good"];return keep();}
   const who=()=>F.vid?(by("staff",F.vid)||{}).name:subj(F.kind,F.pid).name,what=()=>{const O=F.vid?ctVolOpts(by("staff",F.vid)):ctOpts(F.kind,subj(F.kind,F.pid));return ((O.find(x=>x.k===F.opt)||{}).label)||"";};
   if(d.ct==="send"){const v=val("f_ctbody");if(!v){MAPUI.note=["Write the message first.","bad"];return keep();}const n=F.vid?by("staff",F.vid).ph:by("hh",subj(F.kind,F.pid).hhId).ph.n;
-    ctAdd({who:who(),what:what(),how:"text"});F.done=true;stash();keep();location.href=ctSms(n,v);return;}
-  if(d.ct==="dial"){F.dialled=true;setTimeout(keep,300);return;}   // the link itself opens the phone app
+    ctAdd({who:who(),what:what(),how:"text"});F.done=true;stash();keep();if(!window.SMSSIM)location.href=ctSms(n,v);return;}   // SMSSIM: the training copy opens no messages app
+  if(d.ct==="dial"){if(window.SMSSIM)e.preventDefault();F.dialled=true;setTimeout(keep,300);return;}   // the link itself opens the phone app
   if(d.ct==="res"){ctAdd({who:who(),what:what(),how:"call",res:d.v});F.answered=true;return keep();}
   if(d.ct==="ans"){const p=subj(F.kind,F.pid),O=ctOpts(F.kind,p),o=O.find(x=>x.k===F.opt),r=o&&by("r",o.ask),v=+d.v;
     if(r&&v>=0){r.fl=(r.fl||[]).concat([{d:TODAY,by:S.sess.id,st:v,note:F.how==="text"?"Answer by text message":"Answer by phone"}]);put("r",r);}

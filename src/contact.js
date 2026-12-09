@@ -8,7 +8,7 @@
    An answer to "Did you go?" is kept on the referral as a follow-up entry, so the CHW and the facility see it. Every other contact is
    kept in a short list on this tablet only (it is not sent to the server).
    A text is offered only when the family agreed to receive messages (hh.con, k:"msg"), in the wording they chose (health or general). */
-const CTOK=()=>["chv","chw","sup","fac"].includes(S.sess.role);
+const CTOK=()=>ctOn()&&["chv","chw","sup","fac"].includes(S.sess.role);
 const CTROLE={chv:"your Care Group Volunteer",chw:"your Community Health Worker",sup:"from the community health project",fac:"from the health facility"};
 const ctFirst=n=>String(n||"").trim().split(/\s+/)[0]||"";
 const ctMe=()=>(by("staff",S.sess.id)||{}).name||"";
@@ -143,8 +143,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-ct]");if(!
   if(d.ct==="vphsave"){const v=by("staff",F.vid),n=phNorm(val("f_vph"));if(!n){MAPUI.note=[phRule().txt,"bad"];return keep();}ctStaffPh(v,n);F.vph=false;if(F.keep)delete F.keep.f_vph;MAPUI.note=["Saved: "+v.name+", "+phShow(n)+".","good"];return keep();}
   const who=()=>F.vid?(by("staff",F.vid)||{}).name:subj(F.kind,F.pid).name,what=()=>{const O=F.vid?ctVolOpts(by("staff",F.vid)):ctOpts(F.kind,subj(F.kind,F.pid));return ((O.find(x=>x.k===F.opt)||{}).label)||"";};
   if(d.ct==="send"){const v=val("f_ctbody");if(!v){MAPUI.note=["Write the message first.","bad"];return keep();}const n=F.vid?by("staff",F.vid).ph:by("hh",subj(F.kind,F.pid).hhId).ph.n;
-    ctAdd({who:who(),what:what(),how:"text"});F.done=true;stash();keep();location.href=ctSms(n,v);return;}
-  if(d.ct==="dial"){F.dialled=true;setTimeout(keep,300);return;}   // the link itself opens the phone app
+    ctAdd({who:who(),what:what(),how:"text"});F.done=true;stash();keep();if(!window.SMSSIM)location.href=ctSms(n,v);return;}   // SMSSIM: the training copy opens no messages app
+  if(d.ct==="dial"){if(window.SMSSIM)e.preventDefault();F.dialled=true;setTimeout(keep,300);return;}   // the link itself opens the phone app
   if(d.ct==="res"){ctAdd({who:who(),what:what(),how:"call",res:d.v});F.answered=true;return keep();}
   if(d.ct==="ans"){const p=subj(F.kind,F.pid),O=ctOpts(F.kind,p),o=O.find(x=>x.k===F.opt),r=o&&by("r",o.ask),v=+d.v;
     if(r&&v>=0){r.fl=(r.fl||[]).concat([{d:TODAY,by:S.sess.id,st:v,note:F.how==="text"?"Answer by text message":"Answer by phone"}]);put("r",r);}
