@@ -94,6 +94,7 @@ revoke all on public.cbio_workers, public.cbio_sessions, public.cbio_records, pu
 -- Internal: who is signed in with this token.
 alter table public.cbio_workers add column if not exists last_sync timestamptz;   -- build 0.34
 alter table public.cbio_workers add column if not exists sync_wait int;
+alter table public.cbio_workers add column if not exists phone text;   -- build 0.43: a worker's phone number, for the Contact page
 
 create or replace function public.cbio_me(p_token text)
 returns public.cbio_workers language plpgsql security definer set search_path = public, extensions as $$
@@ -108,7 +109,7 @@ end $$;
 create or replace function public.cbio_worker_json(w public.cbio_workers, with_code boolean)
 returns jsonb language sql immutable as $$
   select jsonb_build_object('id', w.id, 'role', w.role, 'name', w.name, 'village', w.village, 'chwId', w.chw_id, 'cg', w.cg, 'prog', w.prog, 'supId', w.sup_id, 'facId', w.fac_id,
-                            'sync', w.last_sync, 'wait', w.sync_wait)
+                            'sync', w.last_sync, 'wait', w.sync_wait, 'ph', w.phone)
          || case when with_code then jsonb_build_object('code', w.code) else '{}'::jsonb end
 $$;
 
@@ -523,7 +524,27 @@ revoke execute on function public.cbio_ping() from public;
 grant execute on function public.cbio_ping() to anon, authenticated;
 
 revoke execute on function public.cbio_me(text) from public, anon, authenticated;
+-- p_phone: "+" and the country code and number (the tablet checks the country's format first), or "" to remove the number.
+create or replace function public.cbio_set_phone(p_token text, p_id text, p_phone text)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare me public.cbio_workers; w public.cbio_workers; v text := nullif(trim(coalesce(p_phone, '')), '');
+begin
+  me := public.cbio_me(p_token);
+  select * into w from public.cbio_workers where id = p_id and active;
+  if not found then return jsonb_build_object('ok', false, 'error', 'no_such_worker'); end if;
+  if not (w.id = me.id
+          or (me.role = 'chw' and w.role = 'chv' and w.chw_id = me.id)
+          or (me.role = 'admin' and (me.prog is null or w.prog is not distinct from me.prog) and w.role <> 'admin')) then
+    return jsonb_build_object('ok', false, 'error', 'not_allowed');
+  end if;
+  if v is not null and v !~ '^\+[0-9]{9,15}$' then return jsonb_build_object('ok', false, 'error', 'bad_input'); end if;
+  update public.cbio_workers set phone = v where id = w.id returning * into w;
+  return jsonb_build_object('ok', true, 'worker', public.cbio_worker_json(w, me.role = 'admin'));
+end $$;
+
 revoke execute on function public.cbio_worker_json(public.cbio_workers, boolean) from public, anon, authenticated;
+revoke execute on function public.cbio_set_phone(text, text, text) from public;
+grant execute on function public.cbio_set_phone(text, text, text) to anon, authenticated;
 revoke execute on function public.cbio_synced(text, int) from public;
 grant execute on function public.cbio_synced(text, int) to anon, authenticated;
 revoke execute on function public.cbio_deid(jsonb, text, int) from public, anon, authenticated;
