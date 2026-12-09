@@ -35,8 +35,8 @@ function conLabel(h){const s=conState(h);
   if(s.cv==="n")return["Declined visits and group sessions on "+s.since,"warn"];if(s.cv==="g")return["Group sessions only, no home visits ("+s.since+")","warn"];
   if(s.cv==="l")return["Not now: ask again at the next contact",""];if(s.cv==="y")return["Agreed to visits","good"];return null;}
 function conChip(x){const h=conH(x),l=h&&h.con&&conLabel(h);return l?' <span class="chip '+l[1]+'">'+esc(l[0])+"</span>":"";}
-function conHist(h){if(!(h.con||[]).length)return "";const K={cz:"Census",cv:"First home visit",stop:"Visits stopped",res:"Visits resumed"};
-  return '<div class="card"><h3>Consent record</h3><div class="tblwrap"><table><tr><th>Date</th><th>Step</th><th>Answer</th><th>Reasons</th><th>By</th></tr>'+h.con.map(e=>"<tr><td>"+esc(e.d)+"</td><td>"+K[e.k]+"</td><td>"+esc(e.k==="cz"?CONCZ[CONCZK.indexOf(e.a)]:e.k==="cv"?CONCV[e.a]:e.k==="stop"?(e.grp?"Home visits and group sessions":"Home visits only"):CONRES[e.how]||"")+"</td><td>"+esc(conWhyTxt(e))+"</td><td>"+esc((by("staff",e.by)||{}).name||"")+"</td></tr>").join("")+"</table></div></div>";}
+function conHist(h){if(!(h.con||[]).length)return "";const K={cz:"Census",cv:"First home visit",stop:"Visits stopped",res:"Visits resumed",msg:"Messages"};
+  return '<div class="card"><h3>Consent record</h3><div class="tblwrap"><table><tr><th>Date</th><th>Step</th><th>Answer</th><th>Reasons</th><th>By</th></tr>'+h.con.map(e=>"<tr><td>"+esc(e.d)+"</td><td>"+K[e.k]+"</td><td>"+esc(e.k==="cz"?CONCZ[CONCZK.indexOf(e.a)]:e.k==="cv"?CONCV[e.a]:e.k==="stop"?(e.grp?"Home visits and group sessions":"Home visits only"):e.k==="msg"?(e.a==="y"?"Agreed"+(e.hl==="g"?", general wording only":", may mention the pregnancy or the child's health"):"Declined"):CONRES[e.how]||"")+"</td><td>"+esc(conWhyTxt(e))+"</td><td>"+esc((by("staff",e.by)||{}).name||"")+"</td></tr>").join("")+"</table></div></div>";}
 /* the line of buttons and the status on a person's page, for those who still see the record */
 function conBar(h){if(!h)return "";const v=conVis(h);return (conChip(h)?"<p>"+conChip(h)+"</p>":"")+(conMay()?'<div class="row"><button data-con="'+(v?"stop":"res")+'" data-hh="'+h.id+'">'+(v?"Stop visits":"Resume visits")+"</button></div>":"");}
 /* what a volunteer or a CHW sees for a household that declined or stopped: the name, the place and the consent record */
@@ -54,6 +54,7 @@ function conVisitCard(){const F=UI.f,p=subj(F.kind,F.id),a=F.cva,vol=S.sess.role
     '<div class="q'+(F.cvtried&&!a?" miss":"")+'"><label class="t">The answer of the mother or caregiver</label><p class="small muted">Record the answer she gives. Do not press for a yes.</p><div class="seg">'+Object.entries(CONCV).map(o=>'<button data-conv="'+o[0]+'" class="'+(a===o[0]?"on":"")+'">'+esc(o[1])+"</button>").join("")+"</div></div>"+
     (a==="g"||a==="n"?'<div class="q"><label class="t">Reasons, if she gives any</label>'+conWhyBtns(F.cvwhy)+'</div><div class="q"><label class="t">Other reason, in her words</label><input id="con_txt" value="'+esc(F.cvtxt||"")+'" placeholder="Optional"></div><div class="do">Thank her. Say that she may change her mind at any time by telling you or the health facility. Do not ask again for 12 months unless she asks.</div>':"")+
     (a==="l"?'<div class="do">Thank her. You will be reminded to ask again at the next visit that falls due.</div>':"")+
+    phVisit(F,by("hh",p.hhId))+(F.cvtried&&a&&phVisitNeed(F,by("hh",p.hhId))&&phMiss(Object.assign({},F,{phn:((F.keep||{}).f_phn??F.phn)}))?'<div class="note bad">Please complete the phone and message items marked.</div>':"")+
     '<div class="row"><button class="pri" data-con="cvsave">'+(a==="y"?"Continue to the visit":"Save")+"</button></div>"+
     '<p class="small muted">If the mother or the child has a danger sign now, do not wait for this question.</p><div class="row"><button data-con="cvskip">A danger sign needs attention now: go to the visit</button></div></div>';}
 /* stop visits, and resume visits */
@@ -76,7 +77,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
   if(A==="page")return go("conp",{hh:d.hh});
   if(A==="stop"||A==="res")return go("con",{hh:d.hh,kind:A,d:TODAY,scope:null,how:null,why:[],txt:""});
   if(A==="cvskip"){F.cvAsk=false;return render();}
-  if(A==="cvsave"){if(!F.cva){F.cvtried=1;return hold();}const p=subj(F.kind,F.id),h=by("hh",p.hhId),txt=gv("con_txt");
+  if(A==="cvsave"){if(document.getElementById("f_phn")){stash();F.phn=gv("f_phn");}if(!F.cva||(phVisitNeed(F,by("hh",subj(F.kind,F.id).hhId))&&phMiss(F))){F.cvtried=1;return hold();}const p=subj(F.kind,F.id),h=by("hh",p.hhId),txt=gv("con_txt");if(phVisitNeed(F,h))phSave(h,F);
     conSet(h,Object.assign({k:"cv",a:F.cva},F.cva==="g"||F.cva==="n"?{why:(F.cvwhy||[]).slice(),txt}:{}));
     if(F.cva==="y"){F.cvAsk=false;return render();}return go("reg");}
   if(A==="save"){const h=by("hh",F.hh),dt=gv("con_d")||TODAY,txt=gv("con_txt");F.d=dt;F.txt=txt;
@@ -90,7 +91,7 @@ function conPurge(){const H=new Set(S.hh.filter(h=>h.wh).map(h=>h.id));if(!H.siz
   for(const ty of ["w","c","v","r","d","cen"]){const a=S[ty].filter(r=>r.dirty||!H.has(r.hhId)||(ty==="r"&&r.st==="open"));n+=S[ty].length-a.length;S[ty]=a;}if(n)VIX=null;}
 /* reports: the latest answer of each household, and the reasons given */
 function conRep(chws){const ok=new Set(),ids=new Set((chws||[]).map(c=>c.id));for(const s of S.staff)if(ids.has(s.id)||ids.has(s.chwId))ok.add(s.id);
-  const H=S.hh.filter(h=>(h.con||[]).length&&(!ids.size||ok.has(h.chvId)));if(!H.length)return "";
+  const H=S.hh.filter(h=>(h.con||[]).some(e=>e.k!=="msg")&&(!ids.size||ok.has(h.chvId)));if(!H.length)return "";
   const c={},why={},add=(k,e)=>{c[k]=(c[k]||0)+1;for(const w of (e&&e.why)||[])why[w]=(why[w]||0)+1;if(e&&e.txt)why.other=(why.other||0)+1;};
   for(const h of H){const s=conState(h);if(s.stop)add(s.stop.grp?"Visits and group sessions stopped":"Home visits stopped, group sessions kept",s.stop);else if(s.cz==="n")add("Declined at the census",s.last);else if(s.cz==="c")add("Census only, no later contact",s.last);
     else if(s.cv==="n")add("Declined visits and group sessions at the first visit",s.last);else if(s.cv==="g")add("Group sessions only, no home visits",s.last);else if(s.cv==="l")add("Not now: to be asked again");else if(s.cv==="y")add("Agreed to visits and group sessions");else add("Agreed at the census, first visit not yet made");}

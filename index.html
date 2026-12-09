@@ -694,7 +694,7 @@ function demo(){ // one set of example records for each programme
   const old={};(S.progs||[]).forEach(p=>old[p.id]=p.cfg);
   S.progs=exProgs().map(p=>({id:p.id,country:p.country,name:p.name,partner:p.partner,langs:p.langs||null,cfg:old[p.id]&&old[p.id].ver===DEFAULT_CFG.ver&&old[p.id].country===p.country?old[p.id]:clone(CFGS[p.country])}));
   PGD={};S.pid=null;VIX=null;
-  for(const p of exProgs()){PGD[p.id]={vix:null};for(const ty of TYPES)PGD[p.id][ty]=[];setProg(p.id);demoOne(p);conExample();locExample();{const B=rng(1204);for(const w of S.staff){const r=B(),d=w.role==="chv"?(r<.07?18+Math.floor(B()*9):r<.5?2:9):w.role==="chw"?Math.floor(B()*3):null;if(d!=null){w.sync=addD(TODAY,-d)+"T10:00:00Z";w.wait=0;}}}VIX=null;}
+  for(const p of exProgs()){PGD[p.id]={vix:null};for(const ty of TYPES)PGD[p.id][ty]=[];setProg(p.id);demoOne(p);conExample();phExample();locExample();{const B=rng(1204);for(const w of S.staff){const r=B(),d=w.role==="chv"?(r<.07?18+Math.floor(B()*9):r<.5?2:9):w.role==="chw"?Math.floor(B()*3):null;if(d!=null){w.sync=addD(TODAY,-d)+"T10:00:00Z";w.wait=0;}}}VIX=null;}
   pzExample();VIX=null;
   const s=S.sess;if(!["admin","igha"].includes(s.role)&&!(PGD[s.prog]&&PGD[s.prog].staff.some(x=>x.id===s.id)))S.sess={role:"chw",id:"s_chw0",prog:"ke"};
   if(S.sess.role==="admin"&&!PGD[S.sess.prog])S.sess={role:"igha",id:null,prog:null};
@@ -851,7 +851,7 @@ function render(){if(VIX)VIX.memo=null;
   if(s.role==="igha"&&!["igha","rep"].includes(UI.view))UI.view="igha";
   if(s.role==="admin"&&["due","dash","igha"].includes(UI.view))UI.view="admin";
   if(!["admin","igha","sup","fac"].includes(s.role)&&["admin","ind","model","staff","rep","igha"].includes(UI.view))UI.view="due";
-  const V={due:()=>gmNote()+vDue(),meet:vMeet,reg:vReg,person:vPerson,visit:vVisit,birth:vBirth,death:vDeath,refs:vRefs,counter:vCounter,fu:vFu,pages:vPages,counsel:vCounsel,cmap:vCMap,ngs:vNG,czhome:vCzHome,czback:vCzBack,dash:vDash,admin:vAdmin,ind:vInd,model:vModel,set:vSet,addhh:vAddHH,addp:vAddP,census:vCensus,staff:vStaff,rep:vRep,igha:vIgha,qivc:vQivc,qform:vQform,qw:vQw,kpc:vKpc,trans:vTrans,con:vCon,conp:()=>conPage(by("hh",UI.f.hh))};
+  const V={due:()=>gmNote()+vDue(),meet:vMeet,reg:vReg,person:vPerson,visit:vVisit,birth:vBirth,death:vDeath,refs:vRefs,counter:vCounter,fu:vFu,pages:vPages,counsel:vCounsel,cmap:vCMap,ngs:vNG,czhome:vCzHome,czback:vCzBack,dash:vDash,admin:vAdmin,ind:vInd,model:vModel,set:vSet,addhh:vAddHH,addp:vAddP,census:vCensus,staff:vStaff,rep:vRep,igha:vIgha,qivc:vQivc,qform:vQform,qw:vQw,kpc:vKpc,trans:vTrans,con:vCon,conp:()=>conPage(by("hh",UI.f.hh)),ph:vPh};
   const banner=S.mode==="example"?'<div class="note warn row"><span class="grow">'+esc(t("Example data. These are not real people."))+'</span><button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button></div>":"";
   $("#app").innerHTML=banner+(V[UI.view]||vDue)();
 }
@@ -890,7 +890,7 @@ function vReg(){
 function vPerson(){
   const {kind,id}=UI.f,p=subj(kind,id);if(!p)return "";const hh=by("hh",p.hhId),T=tasks(kind,p),vs=visitsOf(id),ro=S.sess.role;if(hh&&active(p)&&conHide(hh))return conPage(hh);
   let h='<button class="link" data-go="reg">← '+esc(t("Register"))+"</button>"+(UI.f.dz&&UI.f.dz.length?'<div class="note bad"><b>'+esc(t("Visit saved. Danger sign: no counselling today."))+'</b> '+esc(UI.f.dz.map(t).join("; "))+". A referral is on record. Help the family to leave for the health facility now. The counselling pages wait for the next visit.</div>":"")+'<div class="card"><h1>'+nameOf(kind,p)+'</h1><p class="muted">'+esc(hh.village+" · "+hh.head)+"</p>";
-  if(active(p))h+=conBar(hh);
+  if(active(p))h+=conBar(hh)+phCard(hh);
   if(kind==="w"&&p.preg)h+="<p>"+esc(t("Expected date of delivery"))+": <b>"+p.edd+"</b></p>";
   if(kind==="c")h+="<p>"+esc(t("Date of birth"))+": <b>"+p.dob+"</b>"+(p.bw?" · "+p.bw+" g":"")+"</p>"+(ageD(p)>=730&&active(p)?'<p class="note">'+esc(t("This child is over 24 months. Routine home visits have ended."))+" "+esc(t(ro==="chv"?"When you hear that the child is ill or not growing well, ask the CHW to visit.":"A visit is made when the volunteer asks for one."))+"</p>":"");
   h+='<div class="row">'+T.map(x=>'<span class="chip '+x.cls+'">'+esc(x.txt)+"</span>").join("")+"</div>";
@@ -996,6 +996,7 @@ function vCensus(){const F=UI.f;F.a=F.a||{};F.m=F.m||[];F.d=F.d||[];const me=by(
      :k==="k"?"<h3>Child aged 24 to 59 months</h3>"+fld("f_m"+i+"_name","Name")+pickF("m"+i+"_sex","Sex",["Girl","Boy"])+fld("f_m"+i+"_dob","Date of birth","date","",'max="'+addD(TODAY,-730)+'" min="'+addD(TODAY,-1826)+'"')
      :"<h3>"+esc(t("Child"))+" "+(i+1)+"</h3>"+fld("f_m"+i+"_name","Name")+pickF("m"+i+"_sex","Sex",["Girl","Boy"])+fld("f_m"+i+"_dob","Date of birth","date","",'max="'+TODAY+'"')+fld("f_m"+i+"_mother","Mother's name")+ynF("m"+i+"_small","Born small or early")+ynF("m"+i+"_sick","Child is sick today")+ynF("m"+i+"_vax","Has received at least one vaccine")).join("")+
     '<div class="row"><button data-act="addmem" data-kind="w">+ '+esc(t("Pregnant"))+'</button><button data-act="addmem" data-kind="c">+ '+esc(t("Child"))+"</button></div></div>";
+  h+=phCensus(F);
   if(kpcOn())h+='<div class="card"><h2>Children aged 24 to 59 months</h2><p class="small muted">These children are listed for the KPC survey. They do not receive routine home visits.</p>'+ynF("k59any","Are there children aged 24 to 59 months living in this household?")+(F.a.k59any===1?'<div class="row"><button data-act="addmem" data-kind="k">+ Child aged 24 to 59 months</button></div>':"")+"</div>";
   h+='<div class="card"><h2>'+esc(t("Births and deaths in the last 5 years"))+'</h2><p class="small muted">'+esc(t("Explain that this helps prevent other deaths. Offer condolences. The family may pause at any time."))+"</p>"+
     fld("f_lb5","Children born alive in this household in the last 5 years","number")+fld("f_sb5","Babies born dead (stillbirths) in the last 5 years","number")+fld("f_mat5","Women who died while pregnant, in childbirth or within 6 weeks after, in the last 5 years","number")+
@@ -1012,6 +1013,7 @@ function saveCensus(){stash();const F=UI.f,a=F.a,me=by("staff",S.sess.id),head=v
       MAPUI.note=["Saved as "+(st==="cb"?CZCB[out].toLowerCase()+", for a call-back":CST[st][0].toLowerCase())+".",""];return go("czhome");}}
   if(!head){$("#cenmsg").textContent=t("Enter the head of household.");return;}
   if(me.role==="chw"&&!val("f_cgv")){$("#cenmsg").textContent=t("Add a Care Group Volunteer first. Each household belongs to one.");return;}
+  if(phCensusMiss(F)){F.tried=1;keep();$("#cenmsg").textContent=t("Complete the phone and message questions marked.");return;}   // build 0.42
   for(let i=0;i<F.m.length;i++){if(!val("f_m"+i+"_name")||(F.m[i]==="w"?!val("f_m"+i+"_edd"):F.m[i]==="k"?false:(!val("f_m"+i+"_dob")||val("f_m"+i+"_dob")>TODAY||diff(TODAY,val("f_m"+i+"_dob"))>730))){$("#cenmsg").textContent=t("Each woman needs a name and due date. Each child needs a name and a birth date in the last 24 months.");return;}}
   const deaths=F.d.map((_,i)=>({sex:a["d"+i+"_sex"]===1?"m":"f",ageM:+val("f_d"+i+"_age")||0,days:val("f_d"+i+"_days")===""?null:+val("f_d"+i+"_days"),place:PLACES[a["d"+i+"_place"]??0],belief:val("f_d"+i+"_belief"),br:a["d"+i+"_br"]??2,di:a["d"+i+"_di"]??2,fe:a["d"+i+"_fe"]??2,cause:(a["d"+i+"_cause"]||[]).map(x=>RC[x])}));
   const k59=[];if(kpcOn()){if(a.k59any===undefined){$("#cenmsg").textContent="Answer whether there are children aged 24 to 59 months.";return;}
@@ -1021,6 +1023,7 @@ function saveCensus(){stash();const F=UI.f,a=F.a,me=by("staff",S.sess.id),head=v
   const kel=en&&KPC().base?{a:F.m.includes("c")?1:0,b:k59.length?1:0}:null,ksel=kel?kpcSelect(me.id,kel):null;
   const hh=put("hh",Object.assign(h0||{id:uid("h")},{chvId:tg.chv,village:val("f_vil"),head,pop:+val("f_pop")||null,far:a.far===1?1:0,prevDeath:deaths.length?1:0},F.gps||lm||en?{cen:cen0("done")}:{},kpcOn()?{k59}:{},kel?{kel,kpc:ksel}:{},tg.ng?{ng:tg.ng}:{},tg.pend?{pend:tg.pend}:{}));
   if(en){conCensus(hh,a);put("hh",hh);}
+  if(phCensusAsk(F))phSave(hh,F.a);   // build 0.42: phone number and consent to messages
   F.m.forEach((k,i)=>{const n=val("f_m"+i+"_name");if(k==="k")return;
     if(k==="w")put("w",{id:uid("w"),hhId:hh.id,name:n,age:+val("f_m"+i+"_age")||null,preg:true,edd:val("f_m"+i+"_edd"),reg:TODAY,anc:a["m"+i+"_anc"]===1?1:0,cFirst:a["m"+i+"_first"]===1?1:0,cNoAnc:a["m"+i+"_anc"]===0?1:0});
     else{const dob=val("f_m"+i+"_dob"),m=put("w",{id:uid("w"),hhId:hh.id,name:val("f_m"+i+"_mother")||"?",preg:false,reg:TODAY,del:dob});
@@ -1194,7 +1197,7 @@ function vRep(){REPDATA={};const IG=S.sess.role==="igha";if(IG){if(!PGD[REP.prog
   const act=[];chws.forEach(w=>{const vs=S.staff.filter(x=>x.chwId===w.id);act.push(actRow("CHW · "+wn(w),S.hh.filter(h=>vs.some(v=>v.id===h.chvId))));if(REP.area)vs.forEach((v,vi)=>act.push(actRow("   Volunteer · "+(IG?vi+1:v.name),S.hh.filter(h=>h.chvId===v.id),1)));});
   h+='<h2 class="rep">4. Worker activity</h2><div class="card">'+tbl("activity","Worker activity",["Worker","Households","CHW visits on time / due","%","Volunteer visits made / expected","%","Referrals reached facility / made","Verbal autopsies done / deaths"],act,{num:[1,2,3,4,5,6,7]})+
     '<p class="small muted">CHW visits are the 10 scheduled visits that fell due in the period. Volunteer visits are monthly home visits made as a share of those expected in the period. Choose one area to see each volunteer.</p></div>';
-  h+=gmRep(R,chws,IG);h+=conRep(chws);h+=locRep(R,chws);h+=repQ(R,chws,IG);
+  h+=gmRep(R,chws,IG);h+=conRep(chws);h+=phRep(chws);h+=locRep(R,chws);h+=repQ(R,chws,IG);
   if(IG)return h+'<h2 class="rep">6. Action lists</h2><div class="card"><p class="muted">Not shown at IGHA level. Action lists name women and children, and names stay in the country database.</p></div>';
   // 5 action lists (as of today)
   const cgv=p=>{const hh=by("hh",p.hhId)||{},st=by("staff",hh.chvId)||{};return [hh.village||"",st.name||""];},who=p=>p.dob?p.name+" ("+ageTxt(p)+")":p.name+" (pregnant)";
@@ -1725,7 +1728,7 @@ function vSet(){
   h+=pzSettings();
   if(S.sess.role==="admin")h+=locSet();
   if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included) '+inf("Size of a Neighbor Group","How many households one Care Group Volunteer looks after, counting her own. Ten to fifteen is usual in Care Groups: with more, she cannot visit each household every two weeks.","The Neighbor Groups page uses this number when it proposes groups. It does not change groups that are already fixed.")+'</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
-  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.41. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
+  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.42. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
   return h;}
 
 /* >>> src/geo (do not edit here; edit src/geo_core.js, src/geo_mch.js and src/pages.js, then run build.py) >>> */
@@ -3035,8 +3038,8 @@ function conLabel(h){const s=conState(h);
   if(s.cv==="n")return["Declined visits and group sessions on "+s.since,"warn"];if(s.cv==="g")return["Group sessions only, no home visits ("+s.since+")","warn"];
   if(s.cv==="l")return["Not now: ask again at the next contact",""];if(s.cv==="y")return["Agreed to visits","good"];return null;}
 function conChip(x){const h=conH(x),l=h&&h.con&&conLabel(h);return l?' <span class="chip '+l[1]+'">'+esc(l[0])+"</span>":"";}
-function conHist(h){if(!(h.con||[]).length)return "";const K={cz:"Census",cv:"First home visit",stop:"Visits stopped",res:"Visits resumed"};
-  return '<div class="card"><h3>Consent record</h3><div class="tblwrap"><table><tr><th>Date</th><th>Step</th><th>Answer</th><th>Reasons</th><th>By</th></tr>'+h.con.map(e=>"<tr><td>"+esc(e.d)+"</td><td>"+K[e.k]+"</td><td>"+esc(e.k==="cz"?CONCZ[CONCZK.indexOf(e.a)]:e.k==="cv"?CONCV[e.a]:e.k==="stop"?(e.grp?"Home visits and group sessions":"Home visits only"):CONRES[e.how]||"")+"</td><td>"+esc(conWhyTxt(e))+"</td><td>"+esc((by("staff",e.by)||{}).name||"")+"</td></tr>").join("")+"</table></div></div>";}
+function conHist(h){if(!(h.con||[]).length)return "";const K={cz:"Census",cv:"First home visit",stop:"Visits stopped",res:"Visits resumed",msg:"Messages"};
+  return '<div class="card"><h3>Consent record</h3><div class="tblwrap"><table><tr><th>Date</th><th>Step</th><th>Answer</th><th>Reasons</th><th>By</th></tr>'+h.con.map(e=>"<tr><td>"+esc(e.d)+"</td><td>"+K[e.k]+"</td><td>"+esc(e.k==="cz"?CONCZ[CONCZK.indexOf(e.a)]:e.k==="cv"?CONCV[e.a]:e.k==="stop"?(e.grp?"Home visits and group sessions":"Home visits only"):e.k==="msg"?(e.a==="y"?"Agreed"+(e.hl==="g"?", general wording only":", may mention the pregnancy or the child's health"):"Declined"):CONRES[e.how]||"")+"</td><td>"+esc(conWhyTxt(e))+"</td><td>"+esc((by("staff",e.by)||{}).name||"")+"</td></tr>").join("")+"</table></div></div>";}
 /* the line of buttons and the status on a person's page, for those who still see the record */
 function conBar(h){if(!h)return "";const v=conVis(h);return (conChip(h)?"<p>"+conChip(h)+"</p>":"")+(conMay()?'<div class="row"><button data-con="'+(v?"stop":"res")+'" data-hh="'+h.id+'">'+(v?"Stop visits":"Resume visits")+"</button></div>":"");}
 /* what a volunteer or a CHW sees for a household that declined or stopped: the name, the place and the consent record */
@@ -3054,6 +3057,7 @@ function conVisitCard(){const F=UI.f,p=subj(F.kind,F.id),a=F.cva,vol=S.sess.role
     '<div class="q'+(F.cvtried&&!a?" miss":"")+'"><label class="t">The answer of the mother or caregiver</label><p class="small muted">Record the answer she gives. Do not press for a yes.</p><div class="seg">'+Object.entries(CONCV).map(o=>'<button data-conv="'+o[0]+'" class="'+(a===o[0]?"on":"")+'">'+esc(o[1])+"</button>").join("")+"</div></div>"+
     (a==="g"||a==="n"?'<div class="q"><label class="t">Reasons, if she gives any</label>'+conWhyBtns(F.cvwhy)+'</div><div class="q"><label class="t">Other reason, in her words</label><input id="con_txt" value="'+esc(F.cvtxt||"")+'" placeholder="Optional"></div><div class="do">Thank her. Say that she may change her mind at any time by telling you or the health facility. Do not ask again for 12 months unless she asks.</div>':"")+
     (a==="l"?'<div class="do">Thank her. You will be reminded to ask again at the next visit that falls due.</div>':"")+
+    phVisit(F,by("hh",p.hhId))+(F.cvtried&&a&&phVisitNeed(F,by("hh",p.hhId))&&phMiss(Object.assign({},F,{phn:((F.keep||{}).f_phn??F.phn)}))?'<div class="note bad">Please complete the phone and message items marked.</div>':"")+
     '<div class="row"><button class="pri" data-con="cvsave">'+(a==="y"?"Continue to the visit":"Save")+"</button></div>"+
     '<p class="small muted">If the mother or the child has a danger sign now, do not wait for this question.</p><div class="row"><button data-con="cvskip">A danger sign needs attention now: go to the visit</button></div></div>';}
 /* stop visits, and resume visits */
@@ -3076,7 +3080,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
   if(A==="page")return go("conp",{hh:d.hh});
   if(A==="stop"||A==="res")return go("con",{hh:d.hh,kind:A,d:TODAY,scope:null,how:null,why:[],txt:""});
   if(A==="cvskip"){F.cvAsk=false;return render();}
-  if(A==="cvsave"){if(!F.cva){F.cvtried=1;return hold();}const p=subj(F.kind,F.id),h=by("hh",p.hhId),txt=gv("con_txt");
+  if(A==="cvsave"){if(document.getElementById("f_phn")){stash();F.phn=gv("f_phn");}if(!F.cva||(phVisitNeed(F,by("hh",subj(F.kind,F.id).hhId))&&phMiss(F))){F.cvtried=1;return hold();}const p=subj(F.kind,F.id),h=by("hh",p.hhId),txt=gv("con_txt");if(phVisitNeed(F,h))phSave(h,F);
     conSet(h,Object.assign({k:"cv",a:F.cva},F.cva==="g"||F.cva==="n"?{why:(F.cvwhy||[]).slice(),txt}:{}));
     if(F.cva==="y"){F.cvAsk=false;return render();}return go("reg");}
   if(A==="save"){const h=by("hh",F.hh),dt=gv("con_d")||TODAY,txt=gv("con_txt");F.d=dt;F.txt=txt;
@@ -3090,7 +3094,7 @@ function conPurge(){const H=new Set(S.hh.filter(h=>h.wh).map(h=>h.id));if(!H.siz
   for(const ty of ["w","c","v","r","d","cen"]){const a=S[ty].filter(r=>r.dirty||!H.has(r.hhId)||(ty==="r"&&r.st==="open"));n+=S[ty].length-a.length;S[ty]=a;}if(n)VIX=null;}
 /* reports: the latest answer of each household, and the reasons given */
 function conRep(chws){const ok=new Set(),ids=new Set((chws||[]).map(c=>c.id));for(const s of S.staff)if(ids.has(s.id)||ids.has(s.chwId))ok.add(s.id);
-  const H=S.hh.filter(h=>(h.con||[]).length&&(!ids.size||ok.has(h.chvId)));if(!H.length)return "";
+  const H=S.hh.filter(h=>(h.con||[]).some(e=>e.k!=="msg")&&(!ids.size||ok.has(h.chvId)));if(!H.length)return "";
   const c={},why={},add=(k,e)=>{c[k]=(c[k]||0)+1;for(const w of (e&&e.why)||[])why[w]=(why[w]||0)+1;if(e&&e.txt)why.other=(why.other||0)+1;};
   for(const h of H){const s=conState(h);if(s.stop)add(s.stop.grp?"Visits and group sessions stopped":"Home visits stopped, group sessions kept",s.stop);else if(s.cz==="n")add("Declined at the census",s.last);else if(s.cz==="c")add("Census only, no later contact",s.last);
     else if(s.cv==="n")add("Declined visits and group sessions at the first visit",s.last);else if(s.cv==="g")add("Group sessions only, no home visits",s.last);else if(s.cv==="l")add("Not now: to be asked again");else if(s.cv==="y")add("Agreed to visits and group sessions");else add("Agreed at the census, first visit not yet made");}
@@ -3109,6 +3113,90 @@ function conExample(){const W=Object.keys(CONWHY),H=S.hh.filter(h=>hhElig(h)),ln
 const CONTR=[" working with a community health project. I would like to visit you at home from time to time during your pregnancy and until your child is two years old, to talk about your health and your child's, and to invite you to a group session each month. It is free. What you tell me is kept private: only the health team sees it. You may say no, and you may stop at any time. Would you like this?", "The records of this household are not shown, because the family has asked not to be visited. Do not visit, weigh or measure. A danger sign is still acted on: if the family asks for help, help at once.", "After you save, this household leaves the list of visits. The volunteer and the CHW then see its name, place and this record only. An open referral is still followed up.", "Use this when the mother or caregiver tells you that the family no longer wants home visits. Thank her, and say that she may change her mind at any time.", "Thank her. Say that she may change her mind at any time by telling you or the health facility. Do not ask again for 12 months unless she asks.", "Use this when the family asks to be visited again, or agrees after a referral or after 12 months.", "Do not ask again for 12 months, unless the family asks or a referral brings them back.", "If the mother or the child has a danger sign now, do not wait for this question.", "Thank her. You will be reminded to ask again at the next visit that falls due.", " You may ask once whether the family would now like visits.", "Each household is counted once, by its latest answer.", "Record the answer she gives. Do not press for a yes.", "Twelve months have passed since the family's answer.", "A danger sign needs attention now: go to the visit", "Home visits only (still invited to group sessions)", "Not now (ask again at the next scheduled contact)", "Mother and child are well, and she sees no need", "Twelve months have passed and the family agreed", "A referral was made after the family's answer.", "Reasons given by those who declined or stopped", "The husband or a family member does not agree", "A referral or the facility brought them back", "Worried about who will see the information", "No time, or not at home at visiting hours", "). Follow it up from the Referrals tab.", "Before the first visit: ask permission", "Declined visits and group sessions on ", "Not now: ask again at the next contact", "The answer of the mother or caregiver", "Group sessions only, no home visits (", "Group meetings only, no home visits", "Please complete the items marked.", ", still invited to group sessions", "Would prefer a different visitor", "Already receives care elsewhere", "Census only, no later contact (", "An open referral is on record (", "Yes, visits and group meetings", "Home visits and group sessions", "Census only (no later contact)", "Religious or personal beliefs", "What does she want to stop?", "Consent, and visits stopped", "Other reason, in her words", "Declined at the census on ", "Reasons, if she gives any", "How did this come about?", "Community Health Worker", "Continue to the visit", "Care Group Volunteer", ", group sessions too", "Visits stopped on ", "Home visits only", "The family asked", "Agreed to visits", "First home visit", "Consent record", "Gave no reason", "Date she asked", "Visits stopped", "Visits resumed", "Resume visits", "Latest answer", "Stop visits", "Optional", "I am a "];
 function conTr(html){if(typeof lang==="undefined"||lang==="en"||!html)return html;for(const e of CONTR){const w=t(e);if(w===e)continue;html=html.split(esc(e)).join(esc(w));if(esc(e)!==e)html=html.split(e).join(esc(w));}return html;}
 for(const fn of ["conChip","conHist","conBar","conPage","conVisitCard","vCon","conRep"]){const f=window[fn];if(typeof f==="function")window[fn]=function(){return conTr(f.apply(this,arguments));};}
+/* ---------- Phone number, and consent to receive messages (build 0.42) ----------
+   Asked of the mother or caregiver when the household agrees to the census ("Yes"), and again at the first home visit of a household that has
+   nothing on record. Two separate answers: (1) a phone number, with her permission to record it, and whose phone it is; (2) whether she agrees to
+   receive occasional messages from the project (text or recorded voice) and, if so, whether the messages may mention the pregnancy or the
+   child's health, or must stay general because others may read them.
+   The number is kept on the household record as hh.ph = {st:"own"|"sh"|"none"|"dec", n:"+254…", d, by}.
+   The message answer is a consent line in hh.con: {k:"msg", a:"y"|"n", hl:"h"|"g", d, t, by}, so that its history is kept with the other consent answers.
+   Nothing is sent yet: this build only records the answers. A household that declined or stopped visits keeps no number on the tablets of the
+   volunteer and the CHW, because the server sends them the name, place and consent lines only (server/update-0.37.sql).
+   window.PHASK=false turns the questions off (used by the training lessons written before this build). */
+const PHST={own:"Her own phone",sh:"Shared phone (husband, family or neighbour)",none:"No phone",dec:"Prefers not to give a number"};
+const MSGA={y:"Yes, send messages",n:"No messages"};
+const MSGH={h:"Messages may mention the pregnancy or the child's health",g:"Keep messages general"};
+const PHRULES={Kenya:{cc:"254",n:9,ex:"0712 345 678",txt:"A Kenya mobile number has 10 digits and starts with 07 or 01, for example 0712 345 678."},
+  Ghana:{cc:"233",n:9,ex:"024 123 4567",txt:"A Ghana mobile number has 10 digits and starts with 0, for example 024 123 4567."},
+  "Sierra Leone":{cc:"232",n:8,ex:"076 123 456",txt:"A Sierra Leone mobile number has 9 digits and starts with 0, for example 076 123 456."}};
+const phRule=()=>PHRULES[(S.cfg&&S.cfg.country)||"Kenya"]||PHRULES.Kenya;
+const phOn=()=>window.PHASK!==false;
+/* a number typed in any usual way (spaces, dashes, 0…, country code…, +country code…) is kept as +country code and the subscriber digits */
+function phNorm(s){const t=String(s||"").replace(/[\s\-().]/g,"");if(!t)return null;const R=phRule();
+  const m=t.match(new RegExp("^\\+?"+R.cc+"(\\d{"+R.n+"})$"))||t.match(new RegExp("^0(\\d{"+R.n+"})$"));return m?"+"+R.cc+m[1]:null;}
+const phShow=n=>{if(!n)return "";const c=Object.values(PHRULES).find(R=>n.startsWith("+"+R.cc));if(!c)return n;const s="0"+n.slice(c.cc.length+1);return s.length===10?s.slice(0,4)+" "+s.slice(4,7)+" "+s.slice(7):s.slice(0,3)+" "+s.slice(3,6)+" "+s.slice(6);};
+function msgState(h){let m=null;for(const e of (h&&h.con)||[])if(e.k==="msg")m=e;return m;}
+const phHas=h=>!!(h&&h.ph&&h.ph.st);
+/* may the project send this household a message now? A number, a Yes to messages, and still in contact (not declined, not stopped) */
+function msgOk(h){const m=msgState(h),s=h&&h.con?conState(h):null;return !!(h&&h.ph&&h.ph.n&&m&&m.a==="y"&&(!s||(s.contact&&!s.stop)));}
+const phTxt=h=>{if(!phHas(h))return "Not asked yet";const x=h.ph;return x.n?phShow(x.n)+" ("+(x.st==="sh"?"shared":"her own")+")":PHST[x.st];};
+const msgTxt=h=>{const m=msgState(h);return !m?"Not asked yet":m.a==="y"?"Agreed"+(m.hl==="g"?", general wording only":", may mention the pregnancy or the child's health"):"Declined";};
+/* what is missing in one set of answers: {phs, phn, msg, mh} */
+function phMiss(a){if(!a.phs)return true;if(a.phs==="own"||a.phs==="sh"){if(!phNorm(a.phn))return true;if(!a.msg)return true;if(a.msg==="y"&&!a.mh)return true;}return false;}
+/* the questions. tg names where the answers are kept: "a" for the census form (UI.f.a), "f" for the visit and edit forms (UI.f) */
+function phQs(a,miss,tg){const num=a.phs==="own"||a.phs==="sh",K=(UI.f&&UI.f.keep)||{},nv=K.f_phn??(a.phn||""),bad=num&&nv&&!phNorm(nv),R=phRule();
+  const sg=(k,opts)=>'<div class="seg">'+Object.entries(opts).map(o=>'<button data-pha="'+k+'" data-pht="'+tg+'" data-v="'+o[0]+'" class="'+(a[k]===o[0]?"on":"")+'">'+esc(t(o[1]))+"</button>").join("")+"</div>";
+  const qq=(label,inner,m,hint)=>'<div class="q'+(m?" miss":"")+'"><label class="t">'+esc(t(label))+"</label>"+(hint?'<p class="small muted">'+esc(t(hint))+"</p>":"")+inner+"</div>";
+  let o='<h3>'+esc(t("Phone number"))+'</h3><div class="say">'+esc(t("May we write down a phone number where the project can reach you? It is kept private, with the family's health record. You may say no."))+"</div>"+
+    qq("Her answer",sg("phs",PHST),miss(!a.phs),"Shared: a phone that her husband, a relative or a neighbour also uses.")+
+    (num?qq("Phone number",'<input id="f_phn" value="'+esc(nv)+'" placeholder="'+esc(R.ex)+'" inputmode="tel" style="max-width:240px">',miss(!phNorm(nv)),R.txt)+(bad?'<p class="small" style="color:#a33">'+esc(t("This does not look like a mobile number for this country. Read it back to her and check it."))+"</p>":""):"");
+  if(num){o+='<h3>'+esc(t("Messages"))+'</h3><div class="say">'+esc(t("From time to time the project may send a short text or a recorded voice message to this phone, for example to remind you of something you agreed with your volunteer, of a vaccination, or of a visit to the clinic. It is free to receive. You may ask us to stop at any time. Would you like to receive these messages?"))+"</div>"+
+      qq("Her answer",sg("msg",MSGA),miss(!a.msg));
+    if(a.msg==="y")o+=(a.phs==="sh"?'<div class="note">'+esc(t("This phone is shared. Others may read the messages."))+"</div>":"")+
+      '<div class="say">'+esc(t("Other people sometimes read the messages on a phone. May the messages mention your pregnancy or your child's health, or should they be general, such as: \"Remember what you agreed with your volunteer\"?"))+"</div>"+
+      qq("Her answer",sg("mh",MSGH),miss(!a.mh),"If she is unsure, choose Keep messages general.");}
+  return o;}
+/* saving: the number on the household record, and the message answer as a consent line (only when it has changed) */
+function phSave(h,a){if(!h||!a||!a.phs)return;const num=a.phs==="own"||a.phs==="sh";
+  h.ph={st:a.phs,n:num?phNorm(a.phn):null,d:TODAY,by:S.sess.id};
+  const m=msgState(h),na=num?a.msg:"n",nh=na==="y"?a.mh:undefined;
+  if(num||m){if(!m||m.a!==na||(m.hl||null)!==(nh||null))conSet(h,Object.assign({k:"msg",a:na},nh?{hl:nh}:{}));else put("hh",h);}else put("hh",h);}
+/* the census: a card shown when the household agrees ("Yes"); a CHW or a volunteer who adds a household is always asked */
+const phCensusAsk=F=>phOn()&&(S.sess.role!=="enum"||(F.a.out!==undefined&&CZOUT[F.a.out][0]==="home"&&F.a.agree===1));
+function phCensus(F){if(!phCensusAsk(F))return "";return '<div class="card"><h2>'+(S.sess.role==="enum"?"4. ":"")+esc(t("Phone and messages"))+'</h2><p class="small muted">'+esc(t("Ask the mother or the main caregiver."))+"</p>"+phQs(F.a,k=>F.tried&&k,"a")+"</div>";}
+const phCensusMiss=F=>{if(!phCensusAsk(F))return false;F.a.phn=val("f_phn")||((F.keep||{}).f_phn??F.a.phn);return phMiss(F.a);};
+/* the first home visit: asked when the family agrees to visits or to group sessions and has nothing on record */
+const phVisitNeed=(F,h)=>phOn()&&(F.cva==="y"||F.cva==="g")&&!phHas(h);
+function phVisit(F,h){if(!phOn()||!(F.cva==="y"||F.cva==="g"))return "";
+  if(phHas(h))return '<p class="small muted">'+esc(t("Phone on record"))+": "+esc(phTxt(h))+". "+esc(t("Messages"))+": "+esc(msgTxt(h))+". "+esc(t("To change these, use Phone and messages on the household's record."))+"</p>";
+  return phQs(F,k=>F.cvtried&&k,"f");}
+/* the record: the answers on record, and a button to change them */
+const phMay=()=>["chv","chw","sup","admin","fac"].includes(S.sess.role);
+function phCard(h){if(!h||!conContact(h))return "";
+  return '<div class="card"><div class="row"><h3 class="grow" style="margin:0">'+esc(t("Phone and messages"))+"</h3>"+(phMay()?'<button data-phe="'+h.id+'">'+esc(t(phHas(h)?"Change":"Ask now"))+"</button>":"")+"</div>"+
+    "<p>"+esc(t("Phone"))+": <b>"+esc(phTxt(h))+"</b><br>"+esc(t("Messages"))+": <b>"+esc(msgTxt(h))+"</b>"+(h.ph&&h.ph.d?'<br><span class="small muted">Recorded '+esc(h.ph.d)+((by("staff",h.ph.by)||{}).name?" by "+esc(by("staff",h.ph.by).name):"")+"</span>":"")+"</p></div>";}
+function vPh(){const F=UI.f,h=by("hh",F.hh);
+  return '<button class="link" data-go="reg">← '+esc(t("Register"))+'</button><div class="card"><h1>'+esc(t("Phone and messages"))+": "+esc(h.head)+"</h1>"+
+    '<div class="do">'+esc(t("Use this when the mother gives a new number, has no phone any more, or changes her answer about messages. She may stop the messages at any time."))+"</div>"+
+    phQs(F,k=>F.tried&&k,"f")+(F.tried&&phMiss(F)?'<div class="note bad">'+esc(t("Please complete the items marked."))+"</div>":"")+'<div class="row"><button class="pri" data-phs="1">'+esc(t("Save"))+"</button></div></div>";}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.pha){const F=UI.f||{},o=d.pht==="a"?(F.a=F.a||{}):F;o[d.pha]=o[d.pha]===d.v?null:d.v;return keep();}
+  if(d.phe){const h=by("hh",d.phe);return go("ph",{hh:h.id,back:UI.f,phs:null,phn:h.ph&&h.ph.n?phShow(h.ph.n):"",msg:null,mh:null});}
+  if(d.phs){stash();const F=UI.f;F.phn=val("f_phn");if(phMiss(F)){F.tried=1;return keep();}const h=by("hh",F.hh);phSave(h,F);
+    const bk=F.back;return bk&&bk.kind?go("person",{kind:bk.kind,id:bk.id}):go("reg");}});
+/* reports: how many households a message could reach */
+function phRep(chws){const ok=new Set(),ids=new Set((chws||[]).map(c=>c.id));for(const s of S.staff)if(ids.has(s.id)||ids.has(s.chwId))ok.add(s.id);
+  const H=S.hh.filter(h=>(!ids.size||ok.has(h.chvId))&&conContact(h)&&(hhElig(h)||phHas(h)));if(!H.length)return "";
+  const c=f=>H.filter(f).length,row=(l,f)=>"<tr><td>"+esc(l)+'</td><td class="n">'+c(f)+"</td></tr>";
+  return '<h2>Phone numbers and messages</h2><div class="card"><p class="small muted">Households still in contact with the project.</p><div class="tblwrap"><table><tr><th></th><th>Households</th></tr>'+
+    [row("Asked about a phone",phHas),row("Number recorded",h=>!!(h.ph&&h.ph.n)),row("of which a shared phone",h=>!!(h.ph&&h.ph.n&&h.ph.st==="sh")),row("No phone",h=>!!(h.ph&&h.ph.st==="none")),row("Preferred not to give a number",h=>!!(h.ph&&h.ph.st==="dec")),
+     row("Agreed to messages",msgOk),row("of which general wording only",h=>msgOk(h)&&msgState(h).hl==="g"),row("Declined messages",h=>{const m=msgState(h);return !!(m&&m.a==="n"&&h.ph&&h.ph.n);})].join("")+"</table></div></div>";}
+/* example data: numbers and answers for most households, so that the records and the report have something to show */
+function phExample(){const R=phRule(),pre={Kenya:["71","72","79","11","70","74"],Ghana:["24","54","55","20","50","27"],"Sierra Leone":["76","77","78","30","88","99"]}[(S.cfg||{}).country]||["71"];let i=0;
+  for(const h of S.hh){if(!hhElig(h)||!conContact(h))continue;i++;const r=(i*37)%100,d=(h.cen&&h.cen.d)||h.reg||TODAY,by=h.chvId;
+    if(r<14){h.ph={st:"none",n:null,d,by};continue;}if(r<18){h.ph={st:"dec",n:null,d,by};continue;}
+    const n="+"+R.cc+pre[i%pre.length]+String(10000000+((i*7919)%90000000)).slice(-(R.n-2));h.ph={st:r<40?"sh":"own",n,d,by};
+    const e={k:"msg",a:r<86?"y":"n",d,by,t:9};if(e.a==="y")e.hl=r<40||r%3===0?"g":"h";h.con=(h.con||[]).concat([e]);}}
 /* ---------- where visits are recorded (build 0.40) ----------
    A CHW or volunteer could enter visits without going to the household. To make that harder to do and easier to find:
    - while a visit form is open the tablet reads its location; the best reading is kept on the visit when it is saved (v.gps: lat, lon, acc);
