@@ -2,7 +2,9 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.45.** New in 0.45 (no server change): a family that gave a number while the Contact page was off is asked about messages at the next home visit by the volunteer or CHW (not with a danger sign), on a short optional card that comes back until answered.
+**Status: pilot build 0.46.** New in 0.46 (no server change): on the Group session page (volunteer) and the Meetings page (CHW), "Lesson or topic taught" is a pull-down list of the counselling pages, grouped as on the Counselling pages tab, with "Another topic" for anything else (a box appears to type it). A lesson must be chosen before the record is saved. The record keeps the page (`cp`) and its English title (`topic`); tables show the title in the language in use. Records made earlier keep their typed topic. The example meetings now carry a lesson, a new page each month.
+
+Previously, new in 0.45 (no server change): a family that gave a number while the Contact page was off is asked about messages at the next home visit by the volunteer or CHW (not with a danger sign), on a short optional card that comes back until answered.
 
 Previously, new in 0.44 (no server change): Settings → Phone numbers and contact, per programme, with two switches: "Ask for phone numbers" (off removes every phone question, the Phone and messages card, its report and the Contact page) and "Contact page (texts and calls)" (off removes the Contact tab, and the phone question then asks only for the number). The user manual (docs/CBIO_MCH_Register_User_Manual.pdf, version 0.44) has new sections 3.4 and 3.5 and the Settings and report entries. Training lessons 2.6e, E.5, 3.11 and 5.10 teach the new screens; `window.SMSSIM` keeps the practice copy from opening a messages or phone app.
 

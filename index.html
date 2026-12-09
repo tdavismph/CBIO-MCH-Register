@@ -1732,7 +1732,7 @@ function vSet(){
   h+=pzSettings();
   if(S.sess.role==="admin")h+=locSet();
   if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included) '+inf("Size of a Neighbor Group","How many households one Care Group Volunteer looks after, counting her own. Ten to fifteen is usual in Care Groups: with more, she cannot visit each household every two weeks.","The Neighbor Groups page uses this number when it proposes groups. It does not change groups that are already fixed.")+'</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
-  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.45. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
+  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.46. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
   return h;}
 
 /* >>> src/geo (do not edit here; edit src/geo_core.js, src/geo_mch.js and src/pages.js, then run build.py) >>> */
@@ -2943,10 +2943,23 @@ function pzExample(){for(const p of S.progs||[]){if(!PGD[p.id])continue;withProg
    Two kinds of record, both of type "gm":
    kind "cg": a Care Group meeting, recorded by the CHW, with the volunteers who were present;
    kind "ng": a volunteer's monthly group session with the women of her households, with the households that came.
-   Each record: {id, kind, by, date, att:[ids], n (how many could have come), topic}. */
+   Each record: {id, kind, by, date, att:[ids], n (how many could have come), topic, cp}.
+   Build 0.46: the lesson is chosen from a list of the counselling pages (cp = the page's id, topic = its English title),
+   or "Another topic", typed (cp = "other"). Records made before this build have a typed topic only. */
 const GMEXP=2;   // Care Group meetings expected of a CHW each month (as in the CMD Register)
 const GM=()=>S.gm||(S.gm=[]);
 const gmMonth=d=>String(d).slice(0,7);
+const GMOTHER="other";
+/* the lesson list: the counselling pages, by group, in the order of the Counselling pages tab (malaria pages only where the country has malaria) */
+function gmTopicQ(kind,k){const v=k.f_gmcp||"",G=["Pregnancy","Newborn","Child","Household"],miss=(UI.f.miss||[]);
+  return '<div class="q'+(miss.includes("cp")?" miss":"")+'"><label class="t" for="f_gmcp">'+(kind==="cg"?"Lesson or topic covered":"Lesson or topic taught")+'</label>'+
+    '<select id="f_gmcp" data-gmcp="1"><option value="">'+esc(t("Select here"))+"</option>"+
+    G.map(g=>'<optgroup label="'+esc(pT1(g))+'">'+CPAGES.filter(c=>c.grp===g&&cpMal(c.id)).map(c=>'<option value="'+c.id+'"'+(v===c.id?" selected":"")+">"+esc(pT1(c.title))+"</option>").join("")+"</optgroup>").join("")+
+    '<option value="'+GMOTHER+'"'+(v===GMOTHER?" selected":"")+">Another topic (type it below)</option></select>"+
+    (v===GMOTHER?'<input id="f_gmtopic" type="text" maxlength="120" placeholder="Type the topic" value="'+esc(k.f_gmtopic||"")+'" style="margin-top:8px"'+(miss.includes("tp")?' class="miss"':"")+">":"")+
+    '<p class="small muted">The lessons are the counselling pages. Choose the one you taught; "Another topic" is for anything else.</p></div>';}
+/* the topic as shown in a table: the page's title in the language in use, or the typed text */
+const gmTopic=g=>g.cp&&g.cp!==GMOTHER&&cpGet(g.cp)?pT1(cpGet(g.cp).title):g.topic||"";
 const gmMine=(kind,by)=>GM().filter(g=>g.kind===kind&&g.by===by).sort((a,b)=>a.date<b.date?1:-1);
 const gmVols=chw=>S.staff.filter(x=>x.role==="chv"&&x.chwId===chw);
 const gmHH=cgv=>S.hh.filter(h=>h.chvId===cgv&&conGrp(h)&&(h.wh?!!(h.cs&&h.cs.m):hhElig(h)));   // build 0.37: a household that stopped home visits only stays on the group session list
@@ -2959,7 +2972,7 @@ function gmNote(){const s=S.sess,m=gmMonth(TODAY);if(!s||(s.role!=="chw"&&s.role
 function gmForm(kind){const F=UI.f,s=S.sess,list=kind==="cg"?gmVols(s.id).map(v=>[v.id,v.name]):gmHH(s.id).map(h=>[h.id,gmWho(h)]),k=F.keep||{};
   return '<div class="row"><button data-gm="cancel">‹ '+esc(t("Back"))+"</button></div><h1>"+(kind==="cg"?"Record a Care Group meeting":"Record a group session")+'</h1><div class="card">'+
     '<div class="q"><label class="t" for="f_gmdate">Date</label><input id="f_gmdate" type="date" max="'+TODAY+'" value="'+esc(k.f_gmdate||TODAY)+'"></div>'+
-    '<div class="q"><label class="t" for="f_gmtopic">'+(kind==="cg"?"Lesson or topic covered":"Lesson or topic taught")+'</label><input id="f_gmtopic" type="text" maxlength="120" value="'+esc(k.f_gmtopic||"")+'"></div>'+
+    gmTopicQ(kind,k)+
     '<div class="q"><label class="t">'+(kind==="cg"?"Which volunteers were present?":"Which households came? Touch each one.")+'</label><p class="small muted">'+F.att.length+" of "+list.length+' ticked</p><div style="display:flex;flex-direction:column;gap:6px">'+
     list.map(x=>'<button data-gm="t" data-id="'+x[0]+'" class="'+(F.att.includes(x[0])?"on":"")+'" style="text-align:left">'+(F.att.includes(x[0])?"✓ ":"")+esc(x[1])+"</button>").join("")+"</div></div>"+
     (F.err?'<div class="note bad">'+esc(F.err)+"</div>":"")+'<div class="row"><button class="pri" data-gm="save">'+(kind==="cg"?"Save the meeting":"Save the group session")+"</button></div></div>";}
@@ -2969,7 +2982,7 @@ function vMeet(){const s=S.sess,F=UI.f||{},m=gmMonth(TODAY);if(s.role!=="chw"&&s
   if(s.role==="chv"){const L=gmMine("ng",s.id),hh=gmHH(s.id),done=L.some(g=>gmMonth(g.date)===m);
     return "<h1>Group session</h1><p class='muted'>Each month you hold one group session with the women of your households and visit each household once at home. Record the session here, with the households that came.</p>"+
       '<div class="card"><p><span class="chip '+(done?"good":"warn")+'">'+(done?"This month's session is recorded":"This month's session is not recorded yet")+'</span></p><div class="row"><button class="pri" data-gm="new">Record a group session</button></div></div>'+
-      '<div class="card"><h3>Sessions recorded</h3>'+(L.length?'<div class="tblwrap"><table><tr><th>Date</th><th>Topic</th><th class="n">Households that came</th></tr>'+L.slice(0,12).map(g=>"<tr><td>"+esc(g.date)+"</td><td>"+esc(g.topic||"")+'</td><td class="n">'+g.att.length+" of "+g.n+"</td></tr>").join("")+"</table></div>":'<p class="muted">None yet.</p>')+
+      '<div class="card"><h3>Sessions recorded</h3>'+(L.length?'<div class="tblwrap"><table><tr><th>Date</th><th>Topic</th><th class="n">Households that came</th></tr>'+L.slice(0,12).map(g=>"<tr><td>"+esc(g.date)+"</td><td>"+esc(gmTopic(g))+'</td><td class="n">'+g.att.length+" of "+g.n+"</td></tr>").join("")+"</table></div>":'<p class="muted">None yet.</p>')+
       '<p class="small muted">You have '+hh.length+" household"+(hh.length===1?"":"s")+" with a pregnant woman or a child under 24 months.</p></div>";}
   const V=gmVols(s.id),L=gmMine("cg",s.id),n=L.filter(g=>gmMonth(g.date)===m).length,L6=L.filter(g=>g.date>=from);
   const rows=V.map(v=>{const ss=gmMine("ng",v.id),cur=ss.find(g=>gmMonth(g.date)===m),s6=ss.filter(g=>g.date>=from),inv=L6.filter(g=>g.n&&(g.inv||[]).length?g.inv.includes(v.id):true);
@@ -2978,19 +2991,25 @@ function vMeet(){const s=S.sess,F=UI.f||{},m=gmMonth(TODAY);if(s.role!=="chw"&&s
     '<div class="card"><p><span class="chip '+(n>=GMEXP?"good":"warn")+'">Care Group meetings recorded this month: '+n+" of "+GMEXP+'</span></p><div class="row"><button class="pri" data-gm="new">Record a Care Group meeting</button></div></div>'+
     '<div class="card"><h3>My volunteers</h3><div class="tblwrap"><table><tr><th>Volunteer</th><th class="n">Care Group meetings attended, last 6 months</th><th>Group session this month</th><th class="n">Months with a session, last 6</th><th class="n">Households attending</th></tr>'+
       rows.map(r=>"<tr><td>"+esc(r[0])+'</td><td class="n">'+esc(r[1])+"</td><td>"+esc(r[2])+'</td><td class="n">'+esc(r[3])+'</td><td class="n">'+esc(r[4])+"</td></tr>").join("")+"</table></div></div>"+
-    '<div class="card"><h3>Care Group meetings recorded</h3>'+(L.length?'<div class="tblwrap"><table><tr><th>Date</th><th>Topic</th><th class="n">Volunteers present</th></tr>'+L.slice(0,12).map(g=>"<tr><td>"+esc(g.date)+"</td><td>"+esc(g.topic||"")+'</td><td class="n">'+g.att.length+" of "+g.n+"</td></tr>").join("")+"</table></div>":'<p class="muted">None yet.</p>')+"</div>";}
+    '<div class="card"><h3>Care Group meetings recorded</h3>'+(L.length?'<div class="tblwrap"><table><tr><th>Date</th><th>Topic</th><th class="n">Volunteers present</th></tr>'+L.slice(0,12).map(g=>"<tr><td>"+esc(g.date)+"</td><td>"+esc(gmTopic(g))+'</td><td class="n">'+g.att.length+" of "+g.n+"</td></tr>").join("")+"</table></div>":'<p class="muted">None yet.</p>')+"</div>";}
+document.addEventListener("change",e=>{if(e.target.id==="f_gmcp"&&UI.view==="meet"&&UI.f&&UI.f.form){UI.f.miss=[];UI.f.err="";keep();}});   // shows or hides the box for another topic
 document.addEventListener("click",e=>{const b=e.target.closest("[data-gm]");if(!b||!S.sess||(S.sess.role!=="chw"&&S.sess.role!=="chv")||UI.view!=="meet")return;
   const A=b.dataset.gm,F=UI.f||{},kind=S.sess.role==="chw"?"cg":"ng";
   if(A==="new")return go("meet",{form:1,att:[]});
   if(A==="cancel")return go("meet");
   if(!F.form)return;
   if(A==="t"){const i=F.att.indexOf(b.dataset.id);if(i<0)F.att.push(b.dataset.id);else F.att.splice(i,1);F.err="";return keep();}
-  if(A==="save"){const d=(document.getElementById("f_gmdate")||{}).value||"",tp=((document.getElementById("f_gmtopic")||{}).value||"").trim();
+  if(A==="save"){stash();const d=(document.getElementById("f_gmdate")||{}).value||"",cp=(document.getElementById("f_gmcp")||{}).value||"",typed=((document.getElementById("f_gmtopic")||{}).value||"").trim(),
+      tp=cp===GMOTHER?typed:cp&&cpGet(cp)?cpGet(cp).title:"";
     const list=kind==="cg"?gmVols(S.sess.id).map(v=>v.id):gmHH(S.sess.id).map(h=>h.id);
     if(!d||d>TODAY){F.err="Enter the date of the meeting. It cannot be after today.";return keep();}
+    if(!cp||(cp===GMOTHER&&!typed)){F.miss=[cp?"tp":"cp"];F.err=cp?"Type the topic.":"Choose the lesson or topic from the list.";return keep();}
+    F.miss=[];
     if(!F.att.length){F.err=kind==="cg"?"Touch each volunteer who was present.":"Touch each household that came.";return keep();}
-    put("gm",{id:uid("gm"),kind,by:S.sess.id,date:d,att:F.att.filter(x=>list.includes(x)),n:list.length,topic:tp});return go("meet");}
+    put("gm",{id:uid("gm"),kind,by:S.sess.id,date:d,att:F.att.filter(x=>list.includes(x)),n:list.length,topic:tp,cp});return go("meet");}
 });
+/* example data: the month's lesson, taking the pages in turn (so a Care Group meeting and the volunteers' sessions of the same month share a lesson) */
+function gmExLesson(dt){const P=CPAGES.filter(c=>cpMal(c.id)),m=+dt.slice(0,4)*12+ +dt.slice(5,7);return P[m%P.length];}
 /* Reports: meetings held and attendance, for the period and the area chosen */
 function gmRep(R,chws,IG){const months=Math.max(1,Math.round((diff(R.b,R.a)+1)/30.4)),pc=(n,d)=>d?Math.round(100*n/d)+"%":"–",inP=g=>g.date>=R.a&&g.date<=R.b;
   const row=c=>{const V=gmVols(c.id),ids=new Set(V.map(v=>v.id)),cg=GM().filter(g=>g.kind==="cg"&&g.by===c.id&&inP(g)),ng=GM().filter(g=>g.kind==="ng"&&ids.has(g.by)&&inP(g));
@@ -3003,8 +3022,8 @@ function gmRep(R,chws,IG){const months=Math.max(1,Math.round((diff(R.b,R.a)+1)/3
 /* example records: eight months of meetings and sessions for the Care Groups that are already working */
 function gmExample(sp){const R=rng(sp.seed+808),X=sp.x,busy=new Set(S.v.map(v=>v.by));let k=0;
   for(const c of S.staff.filter(w=>w.role==="chw")){const V=gmVols(c.id);if(!V.some(v=>busy.has(v.id)))continue;
-    for(let b=16;b>=0;b--){const dt=addD(TODAY,-3-14*b);GM().push({id:"gm_c"+(k++)+X,kind:"cg",by:c.id,date:dt,att:V.filter(()=>R()<.88).map(v=>v.id),n:V.length,topic:"",demo:true,u:1});}
-    for(const v of V)for(let b=7;b>=0;b--){const dt=addD(TODAY,-2-30*b-Math.floor(R()*12)),hh=gmHH(v.id);if(!hh.length||R()>.9)continue;GM().push({id:"gm_n"+(k++)+X,kind:"ng",by:v.id,date:dt,att:hh.filter(()=>R()<.74).map(h=>h.id),n:hh.length,topic:"",demo:true,u:1});}}}
+    for(let b=16;b>=0;b--){const dt=addD(TODAY,-3-14*b);const L=gmExLesson(dt);GM().push({id:"gm_c"+(k++)+X,kind:"cg",by:c.id,date:dt,att:V.filter(()=>R()<.88).map(v=>v.id),n:V.length,topic:L.title,cp:L.id,demo:true,u:1});}
+    for(const v of V)for(let b=7;b>=0;b--){const dt=addD(TODAY,-2-30*b-Math.floor(R()*12)),hh=gmHH(v.id);if(!hh.length||R()>.9)continue;const L=gmExLesson(dt);GM().push({id:"gm_n"+(k++)+X,kind:"ng",by:v.id,date:dt,att:hh.filter(()=>R()<.74).map(h=>h.id),n:hh.length,topic:L.title,cp:L.id,demo:true,u:1});}}}
 /* ---------- Consent, and "no more visits" (build 0.37) ----------
    Consent is recorded for each household, as the answer of the mother or caregiver for herself and her children under two, in two steps.
    At the census: Yes / Census only (no later contact) / No. At the first home visit by a CHW or a volunteer:
