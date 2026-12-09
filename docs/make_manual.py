@@ -430,7 +430,7 @@ A(Paragraph("Under <b>Where visits are recorded</b> the Administrator sets the d
 A(fig("The area settings.", ("adm_set", (480, 790)), w=112 * mm))
 A(Paragraph("9.5 Phone numbers, the Contact page, KPC survey and pulse surveys", H2))
 A(Paragraph("<b>Phone numbers and contact.</b> Each country decides whether to use these. <b>Ask for phone numbers</b>: off means no phone questions anywhere, and the Contact page is off too; numbers already recorded are kept but not shown. "
-            "<b>Contact page (texts and calls)</b>: off means no Contact tab, and the phone question asks only for the number. If the Contact page is switched on after the census has started, families already asked were not asked about messages: their workers ask them with Phone and messages on the household's record.", P))
+            "<b>Contact page (texts and calls)</b>: off means no Contact tab, and the phone question asks only for the number. If the Contact page is switched on after the census has started, families already asked were not asked about messages: the next home visit by the volunteer or the CHW shows a short card asking them.", P))
 A(fig("The Phone numbers and contact switches in Settings.", ("set_phone", None), w=105 * mm, maxh=70 * mm))
 A(Paragraph("<b>KPC survey.</b> In Settings the Administrator turns the baseline KPC on for the census, and enters up to four planned dates for later rounds. From 14 days before a date, the Overview shows a reminder; <b>Draw the sample</b> then chooses households at random from the Register and shares them among the census pairs. "
             "The KPC report compares each round with the figures from home-visit records (section 10).", P))
