@@ -2,7 +2,9 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.46.** New in 0.46 (no server change): on the Group session page (volunteer) and the Meetings page (CHW), "Lesson or topic taught" is a pull-down list of the counselling pages, grouped as on the Counselling pages tab, with "Another topic" for anything else (a box appears to type it). A lesson must be chosen before the record is saved. The record keeps the page (`cp`) and its English title (`topic`); tables show the title in the language in use. Records made earlier keep their typed topic. The example meetings now carry a lesson, a new page each month.
+**Status: pilot build 0.47.** New in 0.47 (no server change): on every map, Care Group and Neighbor Group areas are trimmed to the boundary of the project area once it is closed, so an area drawn around households near the edge no longer reaches outside it.
+
+Earlier: **Status: pilot build 0.46.** New in 0.46 (no server change): on the Group session page (volunteer) and the Meetings page (CHW), "Lesson or topic taught" is a pull-down list of the counselling pages, grouped as on the Counselling pages tab, with "Another topic" for anything else (a box appears to type it). A lesson must be chosen before the record is saved. The record keeps the page (`cp`) and its English title (`topic`); tables show the title in the language in use. Records made earlier keep their typed topic. The example meetings now carry a lesson, a new page each month.
 
 Previously, new in 0.45 (no server change): a family that gave a number while the Contact page was off is asked about messages at the next home visit by the volunteer or CHW (not with a danger sign), on a short optional card that comes back until answered.
 

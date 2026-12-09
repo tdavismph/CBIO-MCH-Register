@@ -360,6 +360,8 @@ function ngDraw(c,X,Y,k,M,ov,W,H,labels){const ox=(PLAN.o[1]-M.bbox[1])*1e5,oy=(
     else if(k>=.1){const A={};for(const g of ov.g){if(!g.ca)continue;const a=A[g.ca]=A[g.ca]||[0,0,0];a[0]+=g.c[0];a[1]+=g.c[1];a[2]++;}
       for(const id in A){const a=A[id],t=by("staff",id);text("Care Group "+((t&&t.cg)||""),X(a[0]/a[2]+ox),Y(a[1]/a[2]+oy),"800 15px "+FT,NGCOL[PLAN.a[id].col%NGCOL.length][0]);}}
     return;}
+  // trimmed to the boundary of the project area once it is closed, so that an area drawn around households near the edge does not reach outside it
+  const bcl=typeof bdClosed==="function"?bdClosed():[];if(bcl.length){c.save();c.beginPath();for(const a of bcl){a.p.forEach((q,i)=>{const x=X((q[1]-M.bbox[1])*1e5),y=Y((q[0]-M.bbox[0])*1e5);i?c.lineTo(x,y):c.moveTo(x,y);});c.closePath();}c.clip();}
   for(const g of ov.g){const col=ngColOf(g),sel=ov.sel&&ov.sel.has(g.id);path(g);
     c.fillStyle=sel?"rgba(20,20,20,.34)":col?hexA(col,ov.own?.07:.13):"hsla("+(g.no*67%360)+",65%,50%,.16)";c.fill("evenodd");}
   if(k>=.16){c.lineWidth=1;c.strokeStyle="rgba(30,30,30,.6)";c.setLineDash([5,3]);for(const g of ov.g){path(g);c.stroke();}c.setLineDash([]);}
@@ -367,4 +369,4 @@ function ngDraw(c,X,Y,k,M,ov,W,H,labels){const ox=(PLAN.o[1]-M.bbox[1])*1e5,oy=(
   c.lineCap="round";for(const g of ov.g){const col=ngColOf(g);if(!col&&!ov.own)continue;c.strokeStyle=col||"#333";c.lineWidth=k<.3?2.5:3.5;c.beginPath();
     g.ring.forEach((r,ri)=>{const nb=g.nb[ri],n=r.length/2;for(let i=0;i<n;i++){const o=nb[i]>=0?PLAN.g[nb[i]]:null;if(!ov.own&&o&&o.ca===g.ca)continue;
       const j=(i+1)%n,x1=r[2*i],y1=r[2*i+1],x2=r[2*j],y2=r[2*j+1],dx=x2-x1,dy=y2-y1,d=Math.hypot(dx,dy)||1,nx=-dy/d*2,ny=dx/d*2;
-      c.moveTo(X(x1+ox)+nx,Y(y1+oy)-ny);c.lineTo(X(x2+ox)+nx,Y(y2+oy)-ny);}});c.stroke();}}
+      c.moveTo(X(x1+ox)+nx,Y(y1+oy)-ny);c.lineTo(X(x2+ox)+nx,Y(y2+oy)-ny);}});c.stroke();}if(bcl.length)c.restore();}
