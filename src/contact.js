@@ -12,7 +12,41 @@ const CTOK=()=>ctOn()&&["chv","chw","sup","fac"].includes(S.sess.role);
 const CTROLE={chv:"your Care Group Volunteer",chw:"your Community Health Worker",sup:"from the community health project",fac:"from the health facility"};
 const ctFirst=n=>String(n||"").trim().split(/\s+/)[0]||"";
 const ctMe=()=>(by("staff",S.sess.id)||{}).name||"";
-const ctIntro=()=>"Hello {m}, this is "+ctMe()+", "+CTROLE[S.sess.role]+". ";
+const CTINTRO={chv:"Hello {m}, this is {me}, your Care Group Volunteer. ",chw:"Hello {m}, this is {me}, your Community Health Worker. ",sup:"Hello {m}, this is {me}, from the community health project. ",fac:"Hello {m}, this is {me}, from the health facility. "};
+const ctIntro=()=>CTINTRO[S.sess.role]||CTINTRO.chw;
+/* build 0.51.2: a message to a family is written in the language she chose for calls and messages, where the Register has that language.
+   Each message is a fixed template with {name} slots, so that it can be translated whole; CTMSG holds the translations. Kiswahili is a DRAFT
+   for review by a Kiswahili speaker. For a language with no translation yet, the message stays in English and the worker is told so. */
+const CTLANG={Kiswahili:"sw"};
+const ctLangOf=hh=>{const L=hh&&hh.ph&&hh.ph.lang;return L&&L!=="English"?L:null;};
+function ctFill(tpl,code,V){const s=(code&&CTMSG[code]&&CTMSG[code][tpl])||tpl;return s.replace(/\{(\w+)\}/g,(m,k)=>V[k]!==undefined&&V[k]!==null?V[k]:m);}
+const CTMSG={sw:{
+ "Hello {m}, this is {me}, your Care Group Volunteer. ":"Habari {m}, ni mimi {me}, Mhudumu wako wa Kujitolea wa Kikundi cha Malezi. ",
+ "Hello {m}, this is {me}, your Community Health Worker. ":"Habari {m}, ni mimi {me}, Mhudumu wako wa Afya ya Jamii. ",
+ "Hello {m}, this is {me}, from the community health project. ":"Habari {m}, ni mimi {me}, kutoka mradi wa afya ya jamii. ",
+ "Hello {m}, this is {me}, from the health facility. ":"Habari {m}, huu ni ujumbe kutoka {me}, kituo cha afya. ",
+ "Please remember to take {ch} to the health facility, as we agreed. Tell the staff you were referred by the community health project. If something is stopping you, please call me.":"Tafadhali kumbuka kumpeleka {ch} kituo cha afya, kama tulivyokubaliana. Waambie wahudumu kwamba ulipewa rufaa na mradi wa afya ya jamii. Kama kuna kitu kinakuzuia, tafadhali nipigie simu.",
+ "Please remember to go to the health facility, as we agreed. Tell the staff you were referred by the community health project. If something is stopping you, please call me.":"Tafadhali kumbuka kwenda kituo cha afya, kama tulivyokubaliana. Waambie wahudumu kwamba ulipewa rufaa na mradi wa afya ya jamii. Kama kuna kitu kinakuzuia, tafadhali nipigie simu.",
+ "Please remember the visit we agreed on. If something is stopping you, please call me.":"Tafadhali kumbuka ziara tuliyokubaliana. Kama kuna kitu kinakuzuia, tafadhali nipigie simu.",
+ "Did you manage to go to the health facility with {ch}? Please reply 1 if you went, 2 if not yet.":"Je, uliweza kwenda kituo cha afya na {ch}? Tafadhali jibu 1 kama ulienda, 2 kama bado.",
+ "Did you manage to go to the health facility? Please reply 1 if you went, 2 if not yet.":"Je, uliweza kwenda kituo cha afya? Tafadhali jibu 1 kama ulienda, 2 kama bado.",
+ "Did you manage to make the visit we agreed on? Please reply 1 if yes, 2 if not yet.":"Je, uliweza kufanya ziara tuliyokubaliana? Tafadhali jibu 1 kama ndiyo, 2 kama bado.",
+ "Please go for your next antenatal check-up at the health facility, and take your card. These check-ups protect you and your baby.":"Tafadhali nenda kwa uchunguzi wako unaofuata wa kliniki ya wajawazito kituo cha afya, na ubebe kadi yako. Uchunguzi huu unakulinda wewe na mtoto wako.",
+ "Please remember your next visit to the health facility, and take your card.":"Tafadhali kumbuka ziara yako inayofuata kituo cha afya, na ubebe kadi yako.",
+ "Your baby is due soon. Please plan to give birth at the health facility: arrange transport, money and someone to go with you. Call me if you need help.":"Mtoto wako anatarajiwa hivi karibuni. Tafadhali panga kujifungulia kituo cha afya: andaa usafiri, pesa na mtu wa kwenda nawe. Nipigie simu kama unahitaji msaada.",
+ "Please remember the plan we talked about for the coming weeks. Call me if you need help.":"Tafadhali kumbuka mpango tuliozungumzia kwa wiki zijazo. Nipigie simu kama unahitaji msaada.",
+ "Has your baby been born? Please call me or reply, so that I can visit you and the baby.":"Je, mtoto wako amezaliwa? Tafadhali nipigie simu au ujibu, ili niweze kukutembelea wewe na mtoto.",
+ "Please call me or reply, so that I can visit you.":"Tafadhali nipigie simu au ujibu, ili niweze kukutembelea.",
+ "How are you and {ch}? If the baby is not feeding well, has a fever or feels cold, breathes fast, or the cord is red or bleeding, go to the health facility at once and call me.":"Hujambo wewe na {ch}? Kama mtoto hanyonyi vizuri, ana homa au ni baridi, anapumua haraka, au kitovu ni chekundu au kinatoka damu, nendeni kituo cha afya mara moja na unipigie simu.",
+ "How are you both? Please call me if you need anything.":"Hamjambo nyote wawili? Tafadhali nipigie simu kama unahitaji chochote.",
+ "{ch} is due for vaccination ({vax}). Please take {ch} to the health facility this week, with the child health card.":"{ch} anahitaji chanjo ({vax}). Tafadhali mpeleke {ch} kituo cha afya wiki hii, na kadi ya afya ya mtoto.",
+ "Please remember the clinic visit for your child, and take the child health card.":"Tafadhali kumbuka ziara ya kliniki ya mtoto wako, na ubebe kadi ya afya ya mtoto.",
+ "I would like to visit you at home on [day] at [time]. Is that a good time? Please reply or call me.":"Ningependa kukutembelea nyumbani siku ya [siku] saa [saa]. Je, ni wakati mzuri? Tafadhali jibu au unipigie simu.",
+ "We missed you at the group session on {date}. The next one is on [day]. You are very welcome. Please call me if something makes it hard to come.":"Tulikukosa kwenye kikao cha kikundi tarehe {date}. Kikao kijacho ni [siku]. Karibu sana. Tafadhali nipigie simu kama kuna kitu kinachokuzuia kuja.",
+ "We missed you at the group meeting on {date}. The next one is on [day]. You are very welcome.":"Tulikukosa kwenye mkutano wa kikundi tarehe {date}. Ujao ni [siku]. Karibu sana.",
+ "Please come to the health facility as soon as you can with {ch}, and ask for {me}. It is about your recent visit.":"Tafadhali njoo kituo cha afya haraka iwezekanavyo na {ch}, na umuulizie {me}. Ni kuhusu ziara yako ya hivi karibuni.",
+ "Please come to the health facility as soon as you can, and ask for {me}. It is about your recent visit.":"Tafadhali njoo kituo cha afya haraka iwezekanavyo, na umuulizie {me}. Ni kuhusu ziara yako ya hivi karibuni.",
+ "Please come to the health facility as soon as you can, and ask for {me}.":"Tafadhali njoo kituo cha afya haraka iwezekanavyo, na umuulizie {me}."}};
 const ctLog=()=>{try{return JSON.parse(localStorage.getItem("mch-ctlog-"+S.sess.id)||"[]");}catch(e){return [];}};
 function ctAdd(e){const L=ctLog();if(e.res&&L[0]&&!L[0].res&&L[0].who===e.who&&L[0].what===e.what&&Date.now()-L[0].t<36e5){L[0].res=e.res;L[0].how=e.how;}else L.unshift(Object.assign({d:TODAY,t:Date.now()},e));try{localStorage.setItem("mch-ctlog-"+S.sess.id,JSON.stringify(L.slice(0,100)));}catch(x){}}
 /* the mother or caregiver to speak to, for a woman or a child */
@@ -22,11 +56,11 @@ function ctOpts(kind,p){const h=by("hh",p.hhId),O=[],role=S.sess.role,kid=kind==
   const refs=grp("r","subj",p.id).filter(r=>r.st==="open");
   for(const r of refs){const why=r.reason.split("; ").map(t).join("; "),dd=diff(TODAY,r.date);
     O.push({k:"rrem",r:r.id,label:"Remind about referral",note:"Referred "+r.date+" ("+dd+" day"+(dd===1?"":"s")+" ago): "+why,
-      txt:{h:"Please remember to take "+(kid?ch:"yourself")+" to the health facility, as we agreed. Tell the staff you were referred by the community health project. If something is stopping you, please call me.",
+      txt:{h:kid?"Please remember to take {ch} to the health facility, as we agreed. Tell the staff you were referred by the community health project. If something is stopping you, please call me.":"Please remember to go to the health facility, as we agreed. Tell the staff you were referred by the community health project. If something is stopping you, please call me.",
            g:"Please remember the visit we agreed on. If something is stopping you, please call me."},
       call:["Greet her and say who you are.","Remind her that "+(kid?ch:"she")+" was referred to the health facility on "+r.date+" ("+why+").","Ask whether anything is stopping her: money, transport, someone to go with her, permission from the family.","Help her find a way, and agree on a day. If there is a danger sign now, tell her to go today."]});
     O.push({k:"rask",r:r.id,ask:r.id,label:"Ask if referral made",note:"Referred "+r.date+". The answer is kept on the referral.",
-      txt:{h:"Did you manage to go to the health facility"+(kid?" with "+ch:"")+"? Please reply 1 if you went, 2 if not yet.",g:"Did you manage to make the visit we agreed on? Please reply 1 if yes, 2 if not yet."},
+      txt:{h:kid?"Did you manage to go to the health facility with {ch}? Please reply 1 if you went, 2 if not yet.":"Did you manage to go to the health facility? Please reply 1 if you went, 2 if not yet.",g:"Did you manage to make the visit we agreed on? Please reply 1 if yes, 2 if not yet."},
       call:["Greet her and say who you are.","Ask: did you manage to go to the health facility"+(kid?" with "+ch:"")+"?","If yes: ask what the staff said, and whether there is medicine to give or a date to go back.","If not yet: ask what is stopping her, and agree on a day."]});}
   if(vis){
     if(kind==="w"&&p.preg&&active(p)){const ga=280-diff(p.edd,TODAY),exp=[84,140,182,210,238,252,266,280].filter(x=>x<=ga).length,anc=last(p.id,"p_anc")??p.anc??0,left=diff(p.edd,TODAY);
@@ -41,10 +75,10 @@ function ctOpts(kind,p){const h=by("hh",p.hhId),O=[],role=S.sess.role,kid=kind==
         call:["Greet her and ask how she is.","Ask whether the baby has been born, and where. Record the birth in the Register after the call.","If the baby was born at home, arrange a visit within a day."]});}
     if(kind==="c"&&active(p)){const a=ageD(p),od=S.cfg.vax.filter(x=>a>x[1]+14&&!(p.vax||{})[x[0]]).map(x=>x[0]);
       if(a<28)O.push({k:"nb",label:"Check on the newborn",note:ch+" is "+a+" day"+(a===1?"":"s")+" old.",
-        txt:{h:"How are you and "+ch+"? If the baby is not feeding well, has a fever or feels cold, breathes fast, or the cord is red or bleeding, go to the health facility at once and call me.",g:"How are you both? Please call me if you need anything."},
+        txt:{h:"How are you and {ch}? If the baby is not feeding well, has a fever or feels cold, breathes fast, or the cord is red or bleeding, go to the health facility at once and call me.",g:"How are you both? Please call me if you need anything."},
         call:["Greet her and ask how she and the baby are.","Ask about each danger sign: not feeding well, fever or feeling cold, fast or difficult breathing, fits, a red or bleeding cord, yellow skin in the first day or on the palms and soles.","Ask whether the baby has only breast milk. Any danger sign: tell her to go to the facility now, and record a referral."]});
       if(od.length&&a<730)O.push({k:"vax",label:"Remind about vaccination",note:"Overdue: "+od.slice(0,5).join(", ")+".",
-        txt:{h:ch+" is due for vaccination ("+od.slice(0,3).join(", ")+"). Please take "+ch+" to the health facility this week, with the child health card.",g:"Please remember the clinic visit for your child, and take the child health card."},
+        v:{vax:od.slice(0,3).join(", ")},txt:{h:"{ch} is due for vaccination ({vax}). Please take {ch} to the health facility this week, with the child health card.",g:"Please remember the clinic visit for your child, and take the child health card."},
         call:["Greet her and say who you are.","Tell her which vaccines "+ch+" is due for: "+od.slice(0,5).join(", ")+".","Ask when she can go, and what could stop her. Remind her to take the child health card."]});}
     const ns=nextSlot(kind,p);
     if(ns&&diff(TODAY,ns.due)>=-7&&["chv","chw"].includes(role))O.push({k:"visit",label:"Arrange the next home visit",note:"Next visit "+(diff(TODAY,ns.due)>0?"overdue since ":"due ")+ns.due+".",
@@ -52,10 +86,10 @@ function ctOpts(kind,p){const h=by("hh",p.hhId),O=[],role=S.sess.role,kid=kind==
       call:["Greet her and say who you are.","Agree on a day and time for the home visit.","Ask whether anything needs attention before then."]});
     const ng=gmMine("ng",h.chvId)[0];
     if(ng&&gmMonth(ng.date)>=gmMonth(addD(TODAY,-35))&&!(ng.att||[]).includes(h.id)&&gmHH(h.chvId).some(x=>x.id===h.id))O.push({k:"gs",label:"Ask about missed group session",note:"Not at the group session on "+ng.date+".",
-      txt:{h:"We missed you at the group session on "+ng.date+". The next one is on [day]. You are very welcome. Please call me if something makes it hard to come.",g:"We missed you at the group meeting on "+ng.date+". The next one is on [day]. You are very welcome."},
+      v:{date:ng.date},txt:{h:"We missed you at the group session on {date}. The next one is on [day]. You are very welcome. Please call me if something makes it hard to come.",g:"We missed you at the group meeting on {date}. The next one is on [day]. You are very welcome."},
       call:["Greet her and say who you are.","Say she was missed at the group session, and ask whether all is well.","Tell her when the next one is, and ask what could make it easier to come."]});}
   if(["chw","sup","fac"].includes(role))O.push({k:"come",label:"Ask her to come to the health facility",note:"For urgent news, such as a test result. Do not give the result by text.",
-    txt:{h:"Please come to the health facility as soon as you can"+(kid?" with "+ch:"")+", and ask for "+ctMe()+". It is about your recent visit.",g:"Please come to the health facility as soon as you can, and ask for "+ctMe()+"."},
+    txt:{h:kid?"Please come to the health facility as soon as you can with {ch}, and ask for {me}. It is about your recent visit.":"Please come to the health facility as soon as you can, and ask for {me}. It is about your recent visit.",g:"Please come to the health facility as soon as you can, and ask for {me}."},
     call:["Greet her and say who you are.","Ask her to come to the health facility as soon as she can"+(kid?" with "+ch:"")+", and say whom to ask for.","Give a test result by phone only if your facility allows it and you are sure you are speaking to her."]});
   O.push({k:"other",label:"Other",note:"Write your own message, or call without a script.",txt:{h:"",g:""},call:[]});
   return O;}
@@ -99,7 +133,11 @@ function ctBen(F){let h="";
     (!n?'<div class="note warn">'+esc(t("No phone number is on record for this family."))+" "+(phMay()?'<button class="link" data-phe="'+hh.id+'">'+esc(t("Add the number"))+"</button>":"")+"</div>":"")+
     (!conVis(hh)?'<div class="note">'+esc(t("This family asked for visits to stop. Contact them only about an open referral or urgent news."))+"</div>":"")+"</div>";
   h+='<div class="card"><h3>'+esc(t("What is it about?"))+"</h3>"+O.map(x=>'<button class="'+(F.opt===x.k?"pri":"")+'" data-ct="opt" data-v="'+x.k+'" style="display:block;width:100%;text-align:left;margin:4px 0">'+esc(t(x.label))+(x.note?'<br><span class="small" style="font-weight:400">'+esc(x.note)+"</span>":"")+"</button>").join("")+"</div>";
-  if(o&&n)h+=ctAct(F,o,{n,txtOk,why:!m?"She has not been asked about messages yet. You may call.":m.a!=="y"?"She asked for no messages. You may call.":"",pref:hh.ph.pref,body:o.k==="other"?"":ctIntro().replace("{m}",ctFirst(who.m||p.name))+(m&&m.hl==="g"?o.txt.g:o.txt.h),ask:o.ask});
+  const lang=ctLangOf(hh),code=lang&&F.mlang!=="en"?CTLANG[lang]:null,V=Object.assign({m:ctFirst(who.m||p.name),me:ctMe(),ch:F.kind==="c"?ctFirst(p.name):""},o&&o.v||{});
+  if(o&&n)h+=ctAct(F,o,{n,txtOk,why:!m?"She has not been asked about messages yet. You may call.":m.a!=="y"?"She asked for no messages. You may call.":"",pref:hh.ph.pref,body:o.k==="other"?"":ctFill(ctIntro(),code,V)+ctFill(m&&m.hl==="g"?o.txt.g:o.txt.h,code,V),ask:o.ask,
+    lnote:!lang||o.k==="other"?"":CTLANG[lang]?(F.mlang==="en"?'<p class="small muted">'+esc(t("Shown in English for checking. She asked for"))+" "+esc(lang)+'. <button class="link" data-ct="mlang" data-v="">'+esc(t("Show in"))+" "+esc(lang)+"</button></p>":
+      '<p class="small muted">'+esc(t("The message is in"))+" "+esc(lang)+", "+esc(t("the language she asked for (a draft translation, not yet reviewed)."))+' <button class="link" data-ct="mlang" data-v="en">'+esc(t("Show in English"))+"</button></p>"):
+      '<p class="note warn">'+esc(t("She asked for"))+" "+esc(lang)+". "+esc(t("The Register has no translation of this message yet, so it is in English. Change it into her language before you send it, or call her."))+"</p>"});
   return h;}
 function ctRows(M){if(!M.length)return '<p class="muted">'+esc(t("Nobody found."))+"</p>";
   return M.slice(0,40).map(x=>{const hh=by("hh",x[1].hhId)||{},T=tasks(x[0],x[1]);return '<button data-ct="pick" data-kind="'+x[0]+'" data-id="'+x[1].id+'" style="display:block;width:100%;text-align:left;margin:4px 0">'+nameOf(x[0],x[1])+' <span class="small muted">'+esc(hh.head||"")+(hh.ph&&hh.ph.n?"":" · "+esc(t("no phone")))+"</span>"+(T.length?'<br><span class="chip '+T[0].cls+'">'+esc(T[0].txt)+"</span>":"")+"</button>";}).join("")+(M.length>40?'<p class="small muted">'+(M.length-40)+" more: type part of a name to narrow the list.</p>":"");}
@@ -107,7 +145,7 @@ function ctRows(M){if(!M.length)return '<p class="muted">'+esc(t("Nobody found."
 function ctAct(F,o,x){const K=F.keep||{},body=K.f_ctbody??(F.body!=null&&F.bodyFor===F.opt+F.pick?F.body:x.body);
   let h='<div class="card"><h3>'+esc(t(o.label))+"</h3>"+(x.pref?'<p class="small muted">'+esc(t("Prefers"))+": "+esc(t(PHPREF[x.pref]))+"</p>":"")+
     '<div class="row"><button class="'+(F.how==="text"?"pri":"")+'" data-ct="how" data-v="text"'+(x.txtOk?"":" disabled")+'>'+esc(t("Text"))+'</button><button class="'+(F.how==="call"?"pri":"")+'" data-ct="how" data-v="call">'+esc(t("Call"))+"</button></div>"+(x.txtOk?"":'<p class="small muted">'+esc(t(x.why))+"</p>");
-  if(F.how==="text"&&x.txtOk)h+='<p class="small muted">'+esc(t("To"))+": "+esc(phShow(x.n))+". "+esc(t("Read the message, change anything in [brackets], then touch Send. Your messages app opens with the text ready."))+'</p><textarea id="f_ctbody" rows="6" style="width:100%">'+esc(body)+'</textarea><div class="row"><button class="pri" data-ct="send">'+esc(t("Send"))+"</button></div>";
+  if(F.how==="text"&&x.txtOk)h+='<p class="small muted">'+esc(t("To"))+": "+esc(phShow(x.n))+". "+esc(t("Read the message, change anything in [brackets], then touch Send. Your messages app opens with the text ready."))+"</p>"+(x.lnote||"")+'<textarea id="f_ctbody" rows="6" style="width:100%">'+esc(body)+'</textarea><div class="row"><button class="pri" data-ct="send">'+esc(t("Send"))+"</button></div>";
   if(F.how==="call")h+=(o.call.length?'<div class="say">'+o.call.map(l=>"<div>• "+esc(t(l))+"</div>").join("")+"</div>":"")+'<p><b style="font-size:20px">'+esc(phShow(x.n))+'</b></p><div class="row"><a class="btn" style="background:var(--accent);color:var(--accent-ink);border-color:var(--accent)" href="'+ctTel(x.n)+'" data-ct="dial">'+esc(t("Call now"))+"</a></div>";
   if(F.done||F.how==="call"&&F.dialled)h+=ctAnswer(F,o);
   return h+"</div>";}
@@ -133,11 +171,12 @@ document.addEventListener("input",e=>{if(e.target.id!=="f_cq"||!UI.f)return;UI.f
 document.addEventListener("click",e=>{const b=e.target.closest("[data-ct]");if(!b||UI.view!=="contact")return;const d=b.dataset,F=UI.f;
   const clear=()=>{F.opt=null;F.how=null;F.pick=null;F.done=false;F.dialled=false;F.answered=false;F.body=null;if(F.keep){delete F.keep.f_ctbody;}};
   if(d.ct==="sec"){F.sec=d.v;F.pid=null;F.vid=null;clear();return keep();}
-  if(d.ct==="pick"){F.kind=d.kind;F.pid=d.id;clear();return keep();}
+  if(d.ct==="pick"){F.kind=d.kind;F.pid=d.id;F.mlang=null;clear();return keep();}
   if(d.ct==="vpick"){F.vid=d.id;F.vph=false;clear();return keep();}
   if(d.ct==="back"){F.pid=null;F.vid=null;clear();return keep();}
   if(d.ct==="opt"){const o=F.opt;clear();F.opt=o===d.v?null:d.v;return keep();}
   if(d.ct==="pk"){F.pick=d.v;F.how=null;F.done=false;F.answered=false;if(F.keep)delete F.keep.f_ctbody;return keep();}
+  if(d.ct==="mlang"){F.mlang=d.v;if(F.keep)delete F.keep.f_ctbody;F.body=null;const y=window.scrollY;render();window.scrollTo(0,y);return;}   // no stash: the text box must refill in the other language   // build 0.51.2
   if(d.ct==="how"){F.how=d.v;F.done=false;F.dialled=false;F.answered=false;return keep();}
   if(d.ct==="vph"){F.vph=true;return keep();}
   if(d.ct==="vphsave"){const v=by("staff",F.vid),n=phNorm(val("f_vph"));if(!n){MAPUI.note=[phRule().txt,"bad"];return keep();}ctStaffPh(v,n);F.vph=false;if(F.keep)delete F.keep.f_vph;MAPUI.note=["Saved: "+v.name+", "+phShow(n)+".","good"];return keep();}
