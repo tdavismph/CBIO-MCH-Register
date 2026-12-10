@@ -625,8 +625,8 @@ function reductions(cfg,cov,mult,nut,up){const red={neo:{},pn:{},ch:{}},parts=[]
   if(nut){const M=(pr,hr)=>1+pr[0]*(hr[0]-1)*mult+pr[1]*(hr[1]-1)*mult;parts.push({id:"nut",label:"Fewer children with a low upper-arm measurement (MUAC under 12.5 cm)",band:"pn",cause:"several",p:nut.p[0]+nut.p[1],b:nut.b[0]+nut.b[1],n:nut.n,x:0,lives:0,inv:1});
     for(const band of ["pn","ch"])for(const cause in NUTHR){if(!(cfg[band]||{})[cause])continue;const x=clamp((band==="pn"?.6:1)*(1-M(nut.p,NUTHR[cause])/M(nut.b,NUTHR[cause])),-.99,.99);(red[band][cause]=red[band][cause]||[]).push({id:"nut",x});}}
   return {red,parts};}
-function model(P,mult,trend){ // LiST-style: cause-specific reduction = 1 - prod(1 - e*af*(p-b)/(1-e*af*b)), for three age bands: 0-27 days, 1-23 months, 24-59 months
-  mult=mult||1;const cov=coverage(P),ex=exposure(P.C),cfg=S.cfg,nb=nutBase(),mu=cov.muac||[0,0,0],nut=nb&&mu[2]>=30?{b:nb,p:[mu[0]/mu[2],mu[1]/mu[2]],n:mu[2]}:null;
+function model(P,mult,trend,RW){ // LiST-style (RW, build 0.49: count only the child-time observed inside that period): cause-specific reduction = 1 - prod(1 - e*af*(p-b)/(1-e*af*b)), for three age bands: 0-27 days, 1-23 months, 24-59 months
+  mult=mult||1;const cov=coverage(P),ex=exposure(P.C,RW),cfg=S.cfg,nb=nutBase(),mu=cov.muac||[0,0,0],nut=nb&&mu[2]>=30?{b:nb,p:[mu[0]/mu[2],mu[1]/mu[2]],n:mu[2]}:null;
   let up=0;if(trend){let t0=TODAY;for(const c of P.C)if(c.reg&&c.reg<t0)t0=c.reg;for(const w of P.W)if(w.reg&&w.reg<t0)t0=w.reg;up=(cfg.trend||0)/100*diff(TODAY,t0)/365.25/2;} // the average rise over the time the programme has run
   const {red,parts}=reductions(cfg,cov,mult,nut,up);
   let total=0,per1000=0;const byBand={neo:0,pn:0,ch:0};
@@ -638,6 +638,39 @@ function model(P,mult,trend){ // LiST-style: cause-specific reduction = 1 - prod
   return {lives:total,per1000,parts,ex,cov,byBand,nut:!!nut,nb};
 }
 function lives(P){const m=model(P),lo=model(P,S.cfg.sens.lo).lives,hi=model(P,S.cfg.sens.hi).lives;return Object.assign(m,{lo:Math.min(lo,hi),hi:Math.max(lo,hi),tr:model(P,1,true).lives});}
+/* ---------- build 0.49: project costs, and lives saved measured from vital events ----------
+   The administrator enters the project's direct costs for each project year (Model tab). Each year's cost is spread evenly over its 12 months,
+   so that the cost to date grows month by month. Cost per life saved and per DALY are shown from month 12 and marked provisional until month 24;
+   from month 24 a second figure uses only the last 12 months, which is closer to what a running programme costs. */
+const PYR=365.25;
+function projStart(){if(S.cfg.start)return S.cfg.start;let t0=TODAY;for(const c of S.c)if(c.reg&&c.reg<t0&&!c.sib)t0=c.reg;for(const w of S.w)if(w.reg&&w.reg<t0)t0=w.reg;return t0;}
+const projMonths=()=>Math.max(0,diff(TODAY,projStart())/(PYR/12));
+const hasCosts=()=>(S.cfg.costs||[]).some(x=>+x>0);
+function costTo(dt){const C=S.cfg.costs||[],y=diff(dt,projStart())/PYR;let t=0;for(let i=0;i<C.length;i++)t+=(+C[i]||0)*clamp(y-i,0,1);return t;}
+const usd=x=>"US$ "+Math.round(x).toLocaleString("en");
+function costInfo(P){if(!hasCosts())return null;const mo=projMonths(),m=lives(P),y=S.cfg.yll,ct=costTo(TODAY),o={mo,ct,lives:m.lives,show:mo>=12,prov:mo<24};
+  o.pl=m.lives>0?ct/m.lives:null;o.pd=m.lives>0?ct/(m.lives*y.disc):null;
+  const R12={a:addD(TODAY,-365),b:TODAY},c12=ct-costTo(R12.a),ids=new Set(P.C.map(c=>c.id).concat(P.W.map(w=>w.id))),seen=new Set(S.v.filter(v=>ids.has(v.subj)&&inR(v.date,R12)&&v.slot!=="SK").map(v=>v.subj));
+  o.c12=c12;o.ben=seen.size;o.pb=seen.size?c12/seen.size:null;
+  if(mo>=24){const l12=model(P,1,false,R12).lives;o.l12=l12;o.pl12=l12>0?c12/l12:null;o.pd12=l12>0?c12/(l12*y.disc):null;}
+  return o;}
+function costCard(P){const o=costInfo(P);if(!o)return "";
+  if(!o.show)return '<div class="card"><h3>Cost for each life saved</h3><p class="small muted">Shown from month 12 of the project. The project is in month '+Math.floor(o.mo+1)+". Direct costs entered so far: "+usd(o.ct)+" spent to date (each year's cost spread over its 12 months).</p></div>";
+  const rows=[["Direct costs to date (each project year's cost spread evenly over its 12 months)",usd(o.ct)],["Lives saved to date (modelled)",f2(o.lives)],
+    ["Cost for each life saved, to date"+(o.prov?" (provisional until month 24)":""),o.pl?usd(o.pl):"–"],["Cost for each DALY averted, to date (3% discount)"+(o.prov?" (provisional)":""),o.pd?usd(o.pd):"–"]];
+  if(o.mo>=24)rows.push(["Last 12 months: direct costs",usd(o.c12)],["Last 12 months: lives saved (modelled, child-time in those months)",f2(o.l12)],["Last 12 months: cost for each life saved",o.pl12?usd(o.pl12):"–"],["Last 12 months: cost for each DALY averted (3% discount)",o.pd12?usd(o.pd12):"–"]);
+  rows.push(["Cost per beneficiary, last 12 months (women and children seen at a home visit: "+o.ben+")",o.pb?usd(o.pb):"–"]);
+  return '<div class="card"><h3>Cost for each life saved <span class="muted small">month '+Math.floor(o.mo+1)+" of the project</span></h3>"+tbl("cost","Cost for each life saved",["Measure","Value"],rows,{num:[1]})+
+    '<p class="small muted">Costs are the project\'s direct costs, entered for each project year on the Model tab. Lives saved come from the model, which counts only the time each child has been followed, so in the first year the cost for each life is high while coverage is still rising. The figure is shown from month 12 and marked provisional until month 24. The last-12-months figures are closer to what a running programme costs. Cost per beneficiary counts each woman and child seen at a home visit once.</p></div>';}
+// Lives saved measured from vital events: deaths expected at baseline mortality minus deaths recorded, among children on the Register (0 to 59 months).
+function poisCI(O){const z=1.96,lo=O===0?0:O*Math.pow(1-1/(9*O)-z/(3*Math.sqrt(O)),3),hi=(O+1)*Math.pow(1-1/(9*(O+1))+z/(3*Math.sqrt(O+1)),3);return [lo,hi];}   // Byar's approximation to the exact Poisson interval
+function measured(P){const ex=exposure(P.C),E=ex.eNeo+ex.ePn+ex.eCh,O=P.C.filter(c=>c.death&&c.death>=c.reg&&diff(c.death,c.dob)<1826).length,ci=poisCI(O);return {E,O,lives:E-O,lo:E-ci[1],hi:E-ci[0],ratio:E?O/E:null,mo:projMonths()};}
+function measCard(P){const m=measured(P);
+  if(m.mo<12)return '<div class="card"><h3>Lives saved, measured from deaths recorded</h3><p class="small muted">Shown from month 12 of the project. The project is in month '+Math.floor(m.mo+1)+". Before then too few deaths are expected for the difference to mean anything.</p></div>";
+  return '<div class="card"><h3>Lives saved, measured from deaths recorded <span class="muted small">to date</span></h3><div class="big">'+f2(m.lives)+'</div><p class="small muted">95% interval '+f2(m.lo)+" to "+f2(m.hi)+" · deaths expected at baseline mortality "+m.E.toFixed(1)+" · deaths recorded "+m.O+"</p>"+
+    (m.ratio!==null&&m.ratio<.5?'<p class="note warn">Only '+Math.round(100*m.ratio)+"% of the deaths expected at baseline mortality have been recorded. Programmes like this one have reduced child deaths by about a quarter to a half, not more, so some deaths are probably being missed. Every death missed is counted as a life saved. Check death reporting with the CHWs and volunteers, and compare with the next KPC survey or census.</p>":"")+
+    (m.E<30?'<p class="small muted">Fewer than 30 deaths are expected so far, so the interval is wide and the figure can change a lot from one month to the next.</p>':"")+
+    '<p class="small muted">Measured lives saved is the number of deaths expected among the children on the Register, for the time each has been followed, at baseline mortality, minus the deaths recorded. The interval allows for chance in the number of deaths; it does not allow for error in the baseline rate. The modelled figure is the main estimate; this one checks it.</p></div>';}
 /* Validation against a published result: Food for the Hungry, Sofala Province, Mozambique, 2005-2010. The same formulas are run on that project's own baseline and final coverage.
    Coverage: the project's final evaluation tables (KPC surveys; Area A = first area, Area B = second). Mortality: Mozambique DHS 2003, Sofala, ten-year rates (neonatal 40, postneonatal 109, under-5 206).
    Published: 30% fewer under-5 deaths and 6,848 lives saved (LiST; Perry et al. 2015, Glob Health Sci Pract 3(3):358-369). The project's final evaluation used the Bellagio calculator: 43% and 27,278. */
@@ -744,7 +777,7 @@ function demo(){ // one set of example records for each programme
 /* landmark descriptions for the example census, by programme (the first set serves every programme without one of its own) */
 const EXLMSL=[["Zinc-roofed house","House with a blue door","Mud-brick house","Cement house with a red gate","House behind the mango tree","House with a water tank","Board house","House beside the cassava plot"],[" below the primary school"," near the mosque"," on the path to the stream"," behind the church"," next to the rice mill"," above the road"," near the water well"," past the market stalls"]];
 const EXLM=[["Brown iron-sheet house","House with a green door","Mud-walled house","Brick house with a blue gate","House behind the banana grove","House with a water tank","Timber house","House beside the tea plot"],[" below the primary school"," near the tea buying centre"," on the path to the river"," behind the church"," next to the posho mill"," above the road"," near the borehole"," past the market stalls"]];
-function demoOne(sp){
+function demoOne(sp){if(!(S.cfg.costs||[]).length)S.cfg.costs=sp.id==="sl"?[78000,66000,66000]:[42000,36000,36000];   // build 0.49: example project costs, US$ for each project year
   const R0=rng(sp.seed),RH=rng(sp.seed+303);let R=R0;   // RH draws the volunteers' earlier visits, so that adding them leaves every other example record as it was
   const ch=p=>R()<p?1:0,pick=a=>a[Math.floor(R()*a.length)],X=sp.x,pr=(k,d)=>sp.p[k]??d;
   const {fn,ln,bn,vil}=sp;const RNW=rng(sp.seed+515),RNC=rng(sp.seed+616),A1=new Set();   // build 0.48: answers to the questions added in builds 0.48-0.50
@@ -1227,6 +1260,7 @@ function vRep(){REPDATA={};const IG=S.sess.role==="igha";if(IG){if(!PGD[REP.prog
       ["CHW home visits",V.filter(v=>v.role==="chw").length],["Care Group Volunteer home visits",V.filter(v=>v.role==="chv").length],["Visits where a danger sign was found",V.filter(v=>["p_danger","n_danger","m_danger","c_danger"].some(q=>(v.a[q]||[]).length)).length],
       ["Referrals made",RF.length],["Referrals that reached the facility",RF.filter(r=>r.st==="arrived"||r.st==="done").length],["Referrals closed as seen at another facility (self-reported)",RF.filter(r=>r.st==="elsewhere").length],["Referrals closed as declined",RF.filter(r=>r.st==="refused").length],["Referrals still open",RF.filter(r=>r.st==="open").length],["Deaths of children under 24 months",D.filter(d=>d.kind==="c").length],["Maternal deaths",D.filter(d=>d.kind==="w").length],["Verbal autopsies completed",D.filter(d=>d.va).length]],{num:[1]})+
     '<p class="small muted">Lives saved and DALYs averted are cumulative from the start of the programme to today. Every other figure on this page is for the chosen period.</p></div>'+
+    (REP.area?"":'<div class="grid">'+measCard(P)+"</div>"+costCard(P))+
     '<div class="card"><h3>Reasons for not yet going to the facility</h3><p class="small muted">From the follow-up entries on referrals made in the period. A referral is counted once for each reason it was ever given.</p>'+tbl("refwhy","Reasons for not yet going to the facility",["Reason","Referrals"],FUWHY.map((w,i)=>[w,RF.filter(r=>(r.fl||[]).some(e=>(e.why||[]).includes(i))).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]),{num:[1]})+"</div>";
   // 2 coverage, paired bars
   const cur=covP(P,R),prv=PR?covP(P,PR):null;let g="";
@@ -1283,7 +1317,7 @@ function vIgha0(){REPDATA={};const R=repRange(),PG0=S.progs||[],igOff=(REP.igOff
     return {p,r:S.cfg.rates,H:H.length,chw:S.staff.filter(x=>x.role==="chw").length,cgv:S.staff.filter(x=>x.role==="chv").length,kids:C.filter(active).length,preg:W.filter(w=>w.preg&&active(w)).length,B:B.length,
       vChw:V.filter(v=>v.role==="chw").length,vCgv:V.filter(v=>v.role==="chv").length,ot:onTime(P,"ten",R),fo:onTime(P,"fort",R),rf:[RF.filter(r=>r.st==="arrived"||r.st==="done").length,RF.length],
       neo:cd.filter(a=>a<28).length,pn:cd.filter(a=>a>=28).length,mat:D.filter(d=>d.kind==="w").length,sb:W.filter(w=>w.sb&&inR(w.del,R)).length,ex:exposure(C,R),m:lives(P),y:S.cfg.yll,
-      q:{chw:qMean("chw"),chv:qMean("chv")},nva:va.length,nd:D.length,dl:DELAYS.map((x,i)=>va.filter(d=>(d.va.delays||[])[i]).length),cov:covP(P,R)};}));
+      ms:measured(P),ci:costInfo(P),q:{chw:qMean("chw"),chv:qMean("chv")},nva:va.length,nd:D.length,dl:DELAYS.map((x,i)=>va.filter(d=>(d.va.delays||[])[i]).length),cov:covP(P,R)};}));
   const names=X.map(x=>x.p.country),row=(label,f)=>[label].concat(X.map(f)),num=X.map((x,i)=>i+1);
   let h='<div class="row"><h1 class="grow">Countries</h1><button class="pri noprint" data-act="print">Print or save as PDF</button></div>'+
     '<div class="note">This view is de-identified. It contains no names, villages or household details; those stay in each country database. Each country is calculated with its own settings: baseline mortality, baseline coverage and immunization schedule.</div>'+
@@ -1298,7 +1332,9 @@ function vIgha0(){REPDATA={};const R=repRange(),PG0=S.progs||[],igOff=(REP.igOff
       row("Neonatal deaths per 1,000 live births, measured",x=>rt(x.neo,x.B)),row("Neonatal deaths per 1,000 live births, national baseline",x=>x.r.nmr),
       row("Deaths at 1-23 months recorded in the period",x=>x.pn),row("Deaths at 1-23 months expected at baseline mortality",x=>x.ex.ePn.toFixed(1)),
       row("Maternal deaths recorded",x=>x.mat),row("Maternal deaths expected at baseline mortality",x=>(x.B*x.r.mmr/1e5).toFixed(2)),row("Stillbirths recorded",x=>x.sb),
-      row("Deaths reviewed by verbal autopsy",x=>x.nva+" of "+x.nd),row("Lives saved to date (modelled)",x=>f2(x.m.lives)+" (range "+f2(x.m.lo)+" to "+f2(x.m.hi)+")"),row("DALYs averted to date",x=>Math.round(x.m.lives*x.y.undisc))],{num})+
+      row("Deaths reviewed by verbal autopsy",x=>x.nva+" of "+x.nd),row("Lives saved to date (modelled)",x=>f2(x.m.lives)+" (range "+f2(x.m.lo)+" to "+f2(x.m.hi)+")"),row("DALYs averted to date",x=>Math.round(x.m.lives*x.y.undisc)),
+      row("Lives saved to date, measured from deaths recorded (95% interval)",x=>x.ms.mo<12?"from month 12":f2(x.ms.lives)+" ("+f2(x.ms.lo)+" to "+f2(x.ms.hi)+")"),row("Deaths recorded as a share of deaths expected at baseline",x=>x.ms.ratio===null?"–":Math.round(100*x.ms.ratio)+"%"),
+      row("Cost for each life saved to date (modelled)",x=>!x.ci?"no costs entered":!x.ci.show?"from month 12":(x.ci.pl?usd(x.ci.pl):"–")+(x.ci.prov?" (provisional)":"")),row("Cost for each life saved, last 12 months",x=>x.ci&&x.ci.pl12?usd(x.ci.pl12):"–"),row("Cost per beneficiary, last 12 months",x=>x.ci&&x.ci.show&&x.ci.pb?usd(x.ci.pb):"–")],{num})+
     '<p class="small muted">Deaths expected at baseline mortality is the number that would have occurred among the children and births under observation in the period if mortality had stayed at that country\'s baseline rate. '+
     'At this size the recorded and expected numbers are small, and differences between countries can be chance. Lives saved and DALYs averted are modelled and cumulative from the start of each programme.</p></div>'+
     '<div class="card"><h3>Delays found in verbal autopsies</h3>'+tbl("ig_delays","Delays found in verbal autopsies",["Delay (share of deaths reviewed)"].concat(names),DELAYS.map((d,i)=>row(d,x=>x.nva?pc(x.dl[i],x.nva)+" ("+x.dl[i]+"/"+x.nva+")":"–")),{num})+"</div>";
@@ -1530,7 +1566,7 @@ function vFu(){const F=UI.f,r=by("r",F.id),p=subj(r.kind,r.subj),a=F.a=F.a||{},c
 const f2=x=>(Math.abs(x)<10?x.toFixed(2):x.toFixed(1));
 function livesCard(P,title){const m=lives(P),y=S.cfg.yll;
   return '<div class="card"><h3>'+esc(title||t("Lives saved (modelled)"))+'</h3><div class="big">'+f2(m.lives)+'</div><p class="small muted">'+esc(t("range"))+" "+f2(m.lo)+" – "+f2(m.hi)+" · "+esc(t("DALYs averted"))+" "+Math.round(m.lives*y.undisc)+" ("+Math.round(m.lives*y.disc)+" at 3% discount)</p>"+
-    '<p class="small muted">With the trend correction: '+f2(m.tr)+(S.cfg.spent>0&&m.lives>0?" · Cost for each life saved: US$ "+Math.round(S.cfg.spent/m.lives).toLocaleString("en")+(m.tr>0?" (US$ "+Math.round(S.cfg.spent/m.tr).toLocaleString("en")+" with the correction)":""):"")+"</p></div>";}
+    '<p class="small muted">With the trend correction: '+f2(m.tr)+"</p></div>";}
 function stat(label,val,sub){return '<div class="card"><h3>'+esc(label)+'</h3><div class="big">'+val+"</div>"+(sub?'<p class="small muted">'+esc(sub)+"</p>":"")+"</div>";}
 function behaviors(P){const {C,H}=P,cov=coverage(P),births=C.filter(c=>c.place),sh=(a,f)=>[a.filter(f).length,a.length];
   const eb=C.map(c=>visitsOf(c.id).filter(v=>v.a.n_ebf!==undefined)).filter(a=>a.length);
@@ -1567,6 +1603,7 @@ function vAdmin(){
     "<tr><td>Maternal deaths per 100,000 live births</td><td class='n'>"+mo.mat+"</td><td class='n'>"+mo.lb+"</td><td class='n'>"+rate(mo.mat,mo.lb,1e5)+"</td><td class='n'>"+r.mmr+"</td><td class='n'>"+(mo.lb*r.mmr/1e5).toFixed(2)+"</td></tr></table></div>"+
     '<p class="small muted">Deaths expected at baseline mortality is the number of deaths that would have occurred among the children and births under observation if mortality had stayed at the baseline rate. It counts only the time each child has actually been followed. Compare it with the Events column: fewer events than expected suggests mortality below baseline, though small differences can be chance.</p>'+
     (mo.lb<500?'<p class="note warn">Fewer than 500 live births are under observation. Rates at this size are unstable and should not be reported as results.</p>':"")+"</div>";
+  h+='<div class="grid">'+measCard(P)+"</div>"+costCard(P);   // build 0.49
   h+=censusCard();
   const dl=[0,0,0,0];S.d.forEach(d=>d.va&&(d.va.delays||[]).forEach((x,i)=>dl[i]+=x?1:0));const nva=S.d.filter(d=>d.va).length;
   h+='<div class="card"><h3>Delays found in verbal autopsies ('+nva+" of "+S.d.length+" deaths reviewed)</h3><div class='tblwrap'><table>"+DELAYS.map((x,i)=>"<tr><td>"+esc(t(x))+'</td><td class="n">'+dl[i]+'</td><td><div class="meter"><i style="width:'+(nva?100*dl[i]/nva:0)+'%"></i></div></td></tr>').join("")+"</table></div></div>";
@@ -1589,10 +1626,10 @@ function vModel(){const c=S.cfg,P=people(S.hh);
     "<tr><td>Deaths at 24-59 months per 1,000 live births (from the DHS child mortality rate, with 45% of deaths at 12-59 months assumed to fall before 24 months)</td><td>"+inp("rates.ch",c.rates.ch)+"</td></tr>"+
     "<tr><td>Maternal mortality per 100,000 live births ("+(c.country==="Sierra Leone"?"SLDHS 2019":c.country==="Ghana"?"Maternal Health Survey 2017":"2019 census")+")</td><td>"+inp("rates.mmr",c.rates.mmr)+"</td></tr>"+
     "<tr><td>Trend correction: rise in coverage that would have happened without the programme, in percentage points a year (an assumption; replace with the change between two national surveys)</td><td>"+inp("trend",c.trend)+"</td></tr>"+
-    "<tr><td>Programme cost so far, US$ (for the cost of each life saved; 0 hides it)</td><td>"+inp("spent",c.spent||0)+"</td></tr>"+
     "<tr><td>Years of life lost per child death, undiscounted (GBD reference life table)</td><td>"+inp("yll.undisc",c.yll.undisc)+"</td></tr>"+
     "<tr><td>Years of life lost per child death, 3% discount</td><td>"+inp("yll.disc",c.yll.disc)+"</td></tr>"+
     "<tr><td>Range: effect sizes multiplied by (low, high)</td><td>"+inp("sens.lo",c.sens.lo)+" "+inp("sens.hi",c.sens.hi)+"</td></tr></table></div></div>";
+  h+=costSet();   // build 0.49
   h+='<div class="card"><h3>Interventions</h3><div class="tblwrap"><table><tr><th>Intervention</th><th>Cause</th><th>Effect</th><th>Affected</th><th>Baseline</th><th>Source</th></tr>'+
     c.iv.map((v,i)=>"<tr><td>"+esc(v[1])+"</td><td>"+esc(v[3])+"</td><td>"+inp("iv."+i+".4",v[4])+"</td><td>"+inp("iv."+i+".5",v[5])+"</td><td>"+inp("iv."+i+".6",v[6])+'</td><td class="small">'+(v[8]?"":'<span class="chip warn">assumed</span> ')+esc(v[7])+"</td></tr>").join("")+"</table></div></div>";
   const cs=(k,title,src)=>'<div class="card"><h3>'+title+'</h3><div class="tblwrap"><table>'+Object.keys(c[k]).map(x=>"<tr><td>"+esc(x)+"</td><td>"+inp(k+"."+x,c[k][x])+"</td></tr>").join("")+'</table></div><p class="small muted">'+src+"</p></div>";
@@ -1611,6 +1648,10 @@ function vModel(){const c=S.cfg,P=people(S.hh);
      "This model leaves out care for pneumonia and treatment of malaria, for which the project tables give no baseline, so it is expected to fall below the published figure. Neither estimate is corrected for the national fall in mortality over the same years. "+
      "Shares of deaths by cause for Mozambique in those years are only partly sourced (neonatal share from the DHS; AIDS, diarrhoea and measles from WHO/CHERG 2010); the malaria, pneumonia and other shares are assumptions still to be checked.</p></div>";}
   return h+'<div class="row"><button data-act="resetcfg">Reset to the defaults for '+esc(c.country)+"</button>"+'<span></span></div>';}
+function costSet(){const C=S.cfg.costs||[],st=projStart(),n=Math.max(C.length,Math.ceil(projMonths()/12)+1,3),adm=S.sess.role==="admin",dis=adm?"":" disabled";
+  return '<div class="card"><h3>Project direct costs</h3><div class="q"><label class="t" for="cst_start">Project start date '+inf("Project start date","The day the project started: usually the first day of the census. The project years and the month counts start here.","Leave it empty to use the date of the first registration on the Register ("+projStart()+" now).")+'</label><input type="date" id="cst_start" data-cstart="1" value="'+esc(S.cfg.start||"")+'"'+dis+' style="max-width:200px"></div>'+
+    '<div class="tblwrap"><table><tr><th>Project year</th><th>Dates</th><th>Direct costs, US$</th></tr>'+Array.from({length:n},(_,i)=>"<tr><td>Year "+(i+1)+"</td><td class='small'>"+addD(st,Math.round(i*PYR))+" to "+addD(st,Math.round((i+1)*PYR)-1)+'</td><td><input type="number" min="0" step="100" data-cost="'+i+'" value="'+(C[i]??"")+'"'+dis+"></td></tr>").join("")+"</table></div>"+
+    '<p class="small muted">Enter the direct costs of each project year: the budget while the year is under way, then what was spent. Each year\'s cost is spread evenly over its 12 months. Cost for each life saved and for each DALY averted are shown on the Overview and in Reports from month 12, marked provisional until month 24. Leave every year empty to hide them.'+(c=>c.spent>0?" An earlier build kept one figure for the cost so far ("+usd(c.spent)+"); enter it under the right years.":"")(S.cfg)+"</p></div>";}
 /* ---------- KPC survey (Knowledge, Practice and Coverage): an independent check by Enumerators ----------
    Baseline round: during the census, every nth household with a child in an age group is chosen for a longer interview (systematic sampling).
    Later rounds: on dates the administrator sets (up to four, and changeable), the Register draws a random sample of households from its own lists and gives them to the Enumerators.
@@ -1807,7 +1848,7 @@ function vSet(){
   h+=pzSettings();
   if(S.sess.role==="admin")h+=locSet();
   if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included) '+inf("Size of a Neighbor Group","How many households one Care Group Volunteer looks after, counting her own. Ten to fifteen is usual in Care Groups: with more, she cannot visit each household every two weeks.","The Neighbor Groups page uses this number when it proposes groups. It does not change groups that are already fixed.")+'</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
-  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.48. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
+  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.49. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
   return h;}
 
 /* >>> src/geo (do not edit here; edit src/geo_core.js, src/geo_mch.js and src/pages.js, then run build.py) >>> */
@@ -3737,7 +3778,7 @@ document.addEventListener("click",e=>{
     $("#tapb").onclick=ev=>{ev.stopPropagation();n++;$("#rn").textContent=n;};
     rrT=setInterval(()=>{left--;const l=$("#rl");if(!l){clearInterval(rrT);return;}l.textContent=left;if(left<=0){clearInterval(rrT);F.a.n_rr=n;keep();}},1000);return;}
   if(A==="cleardemo"){S.mode=null;wipe();save();return go("welcome");}
-  if(A==="resetcfg"){const pl=S.cfg.plan,ns=S.cfg.ngSize,cs=S.cfg.cgSize,pz=S.cfg.pulse;S.cfg=clone(CFGS[S.cfg.country]||DEFAULT_CFG);if(pz)S.cfg.pulse=pz;if(pl)S.cfg.plan=pl;if(ns)S.cfg.ngSize=ns;if(cs)S.cfg.cgSize=cs;if(curProg())curProg().cfg=S.cfg;save();pushCfg();return render();}
+  if(A==="resetcfg"){const pl=S.cfg.plan,ns=S.cfg.ngSize,cs=S.cfg.cgSize,pz=S.cfg.pulse,co=S.cfg.costs,st=S.cfg.start;S.cfg=clone(CFGS[S.cfg.country]||DEFAULT_CFG);if(co)S.cfg.costs=co;if(st)S.cfg.start=st;if(pz)S.cfg.pulse=pz;if(pl)S.cfg.plan=pl;if(ns)S.cfg.ngSize=ns;if(cs)S.cfg.cgSize=cs;if(curProg())curProg().cfg=S.cfg;save();pushCfg();return render();}
   if(A==="copycsv"){const I=indicators(people(S.hh)),csv="group,indicator,numerator,denominator,percent\n"+I.map(i=>[i.g,i.label,i.n,i.d,pct(i.n,i.d)??""].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\n");
     const ok=()=>$("#copymsg").textContent="Copied";try{navigator.clipboard.writeText(csv).then(ok,()=>$("#copymsg").textContent="Copy is blocked here");}catch(err){$("#copymsg").textContent="Copy is blocked here";}return;}
 });
@@ -3767,6 +3808,7 @@ document.addEventListener("change",e=>{const el=e.target,d=el.dataset;
   if(d.dhis){if(S.sess.role!=="admin")return;const c=dhisCfg();if(d.dhis==="scheme")c.scheme=el.value;else{const [k,id]=d.dhis.split("|");c[k][id]=el.value.trim();}save();pushCfg();return;}
   if(d.rep){REP[d.rep]=el.value;if(d.rep==="prog")REP.area="";const y=window.scrollY;render();window.scrollTo(0,y);return;}
   if(d.num&&UI.view==="visit")keep();
+  if(d.cost!==undefined||d.cstart){if(S.sess.role!=="admin")return;if(d.cstart)S.cfg.start=el.value||"";else{const C=S.cfg.costs=(S.cfg.costs||[]).slice(),i=+d.cost;while(C.length<=i)C.push(null);C[i]=el.value===""?null:Math.max(0,+el.value);}save();pushCfg();const y=window.scrollY;render();window.scrollTo(0,y);return;}   // build 0.49
   if(d.cfg){const path=d.cfg.split("."),v=+el.value;if(isNaN(v))return;let o=S.cfg;for(let i=0;i<path.length-1;i++)o=o[path[i]];o[path[path.length-1]]=v;save();pushCfg();const y=window.scrollY;render();window.scrollTo(0,y);}});
 addEventListener("online",()=>{renderBar();sync();});addEventListener("offline",renderBar);
 
