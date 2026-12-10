@@ -721,11 +721,30 @@ function careOK(a,vol){const il=a.c_ill||[];if(!il.length)return null;if((il.inc
   if(il.includes(2)&&!(a.c_fcare===1||a.c_mal===1))return 0;return 1;}
 function careShare(V,vol){let n=0,d=0;for(const v of V){const x=careOK(v.a,vol);if(x===null)continue;d++;if(x)n++;}return [n,d];}
 const pick01=(V,q)=>{let n=0,d=0;for(const v of V){const x=v.a[q];if(x===0||x===1){d++;if(x===0)n++;}}return [n,d];};   // a Yes/No/No partner answer: Yes is option 0; "no partner" is left out
+/* build 0.51: population regularly served (IGHA framework): seen at a home visit, a small-group meeting or a clinic visit in the 6 months to date b.
+   Caregivers: pregnant women and mothers of children under 24 months on the Register. Children: under 24 months, and separately 24 to 59 months.
+   Children aged 24 to 59 months listed at the census and never given a sick child check count in the denominator only.
+   A caregiver is seen at a home visit to her or her child, or when her household attended a volunteer's group session. A clinic visit is known only after a referral
+   (arrival or counter-referral recorded) or when vaccines newly recorded from the card show a visit; the date is the date it was recorded. Drawn from records, not from what caregivers say. */
+function served(P,b){const a=addD(b,-182),inW=d=>!!d&&d>=a&&d<=b,{W,C,H}=P,hv=new Set(),clin=new Set(),grpH=new Set();
+  for(const v of S.v)if(inW(v.date))hv.add(v.subj);
+  for(const r of S.r){const d=r.arr||(r.st==="done"?(r.cd||r.date):null);if(inW(d))clin.add(r.subj);}
+  for(const g of (S.gm||[]))if(g.kind==="ng"&&inW(g.date))for(const h of g.att||[])grpH.add(h);
+  const alive=p=>(!p.death||p.death>b)&&(p.reg||"")<=b,kids=C.filter(c=>c.dob&&c.dob<=b&&alive(c)),age=c=>diff(b,c.dob);
+  const vaxIn=c=>Object.values(c.vax||{}).some(inW),kidSeen=c=>hv.has(c.id)||clin.has(c.id)||vaxIn(c);
+  const k0=kids.filter(c=>age(c)<730),k1=kids.filter(c=>age(c)>=730&&age(c)<1826).concat((P.SB||[]).filter(c=>c.dob&&alive(c)&&age(c)>=730&&age(c)<1826)),
+    k1L=H.reduce((n,h)=>n+(h.k59||[]).filter((x,i)=>x.dob&&diff(b,x.dob)>=730&&diff(b,x.dob)<1826&&!(P.SB||[]).some(c=>c.hhId===h.id&&c.k59i===i)).length,0),mom=new Map();for(const c of k0)if(c.mId)(mom.get(c.mId)||mom.set(c.mId,[]).get(c.mId)).push(c);
+  const cg=W.filter(w=>alive(w)&&((w.preg&&w.edd&&w.edd>=b)||mom.has(w.id)));
+  const how=w=>{const ks=mom.get(w.id)||[];return {h:hv.has(w.id)||ks.some(c=>hv.has(c.id)),g:grpH.has(w.hhId),c:clin.has(w.id)||ks.some(c=>clin.has(c.id)||vaxIn(c))};};
+  const cw=cg.map(how),ch=c=>({h:hv.has(c.id),c:clin.has(c.id)||vaxIn(c)});
+  const sum=(L,f)=>L.filter(f).length;
+  return {cg:[sum(cw,x=>x.h||x.g||x.c),cg.length],cgH:sum(cw,x=>x.h),cgG:sum(cw,x=>x.g),cgC:sum(cw,x=>x.c),k0:[sum(k0,kidSeen),k0.length],k0H:sum(k0.map(ch),x=>x.h),k0C:sum(k0.map(ch),x=>x.c),k1:[sum(k1,kidSeen),k1.length+k1L]};}
 function indicators(P){
   const {W,C,H}=P,cov=coverage(P),births=C.filter(c=>c.place),I=[];
   const add=(g,label,nd,base)=>I.push({g,label,n:nd[0],d:nd[1],base});
   const bl=id=>{const iv=S.cfg.iv.find(x=>x[0]===id);return iv?iv[6]:undefined;};
   const sh=(arr,f)=>[arr.filter(f).length,arr.length];
+  {const sv=served(P,TODAY);add("Population served","Caregivers seen at a home visit, group session or clinic visit in the last 6 months",sv.cg);add("Population served","Children under 24 months seen in the last 6 months",sv.k0);add("Population served","Children 24-59 months seen in the last 6 months",sv.k1);}   // build 0.51
   add("Pregnancy and birth","4 or more antenatal contacts",sh(births.filter(c=>c.mAnc!==undefined),c=>c.mAnc>=4));
   add("Pregnancy and birth","First antenatal contact in the first 3 months of pregnancy",sh(births.filter(c=>ancEarly(c)!==null),c=>ancEarly(c)===1));
   add("Pregnancy and birth","Husband or partner went to at least one antenatal contact",sh(births.filter(c=>ancPartner(c)!==null),c=>ancPartner(c)===1));
@@ -1210,7 +1229,9 @@ function covP(P,R){ // coverage measured inside a period
   const ageAt=c=>diff(R.b,c.dob),has=(c,k)=>!!(c.vax||{})[k]&&c.vax[k]<=R.b,CV=C.filter(c=>cardSeen(c)&&(!c.death||c.death>R.b)&&c.dob<=R.b);
   const RF=S.r.filter(r=>ids.has(r.subj)&&inR(r.date,R));
   const Y=CV.filter(c=>ageAt(c)>=365&&ageAt(c)<730),IV=V.filter(v=>cid.has(v.subj)&&(v.a.c_ill||[]).length);
-  return [["Pregnancy and birth","4 or more antenatal contacts",sh(B.filter(c=>c.mAnc!==undefined),c=>c.mAnc>=4)],
+  const SV=served(P,R.b);   // build 0.51: the 6 months to the end of the period
+  return [["Population served","Caregivers seen at a home visit, group session or clinic visit in the 6 months to the end of the period",SV.cg],["Population served","Children under 24 months seen in the 6 months to the end of the period",SV.k0],["Population served","Children 24-59 months seen in the 6 months to the end of the period",SV.k1],
+    ["Pregnancy and birth","4 or more antenatal contacts",sh(B.filter(c=>c.mAnc!==undefined),c=>c.mAnc>=4)],
     ["Pregnancy and birth","First antenatal contact in the first 3 months of pregnancy",sh(B.filter(c=>ancEarly(c)!==null),c=>ancEarly(c)===1)],
     ["Pregnancy and birth","Husband or partner went to at least one antenatal contact",sh(B.filter(c=>ancPartner(c)!==null),c=>ancPartner(c)===1)],
     ["Pregnancy and birth","Mother protected against tetanus (Td2+)",sh(B.filter(c=>c.mTd!==undefined),c=>c.mTd>=2),bl("td")],
@@ -1305,7 +1326,8 @@ function vRep(){REPDATA={};const IG=S.sess.role==="igha";if(IG){if(!PGD[REP.prog
       '</td><td><div class="pair"><div class="pb"><i class="cur" style="width:'+(p||0)+'%"></i></div><div class="pb"><i class="prv" style="width:'+(q||0)+'%"></i></div>'+(i.base!==undefined?'<b style="left:'+Math.round(i.base*100)+'%"></b>':"")+'</div></td><td class="n muted">'+(i.base!==undefined?Math.round(i.base*100)+"%":"")+"</td></tr>";});
   REPDATA.coverage={title:"Coverage and practices",head:["Group","Indicator","This period numerator","This period denominator","This period %","Previous numerator","Previous denominator","Previous %","Baseline %"],
     rows:cur.map((i,k)=>[i.g,i.label,i.n,i.d,i.d?Math.round(100*i.n/i.d):"",prv?prv[k].n:"",prv?prv[k].d:"",prv&&prv[k].d?Math.round(100*prv[k].n/prv[k].d):"",i.base!==undefined?Math.round(i.base*100):""])};
-  h+='</table></div><p class="small muted">Practices asked at home visits are counted per visit in the period. Birth indicators cover births in the period. Immunization is the status at the end of the period among children whose card has been seen. A dash means nothing was measured.</p><div class="row noprint"><button data-act="csv" data-id="coverage">Download this table</button></div></div>';
+  {const sv=served(P,R.b),pc2=(n,d)=>d?Math.round(100*n/d)+"%":"–";h+='</table></div><p class="small">Population served, by how they were seen (6 months to '+R.b+'): caregivers at a home visit '+pc2(sv.cgH,sv.cg[1])+", at a group session "+pc2(sv.cgG,sv.cg[1])+", at a clinic visit "+pc2(sv.cgC,sv.cg[1])+"; children under 24 months at a home visit "+pc2(sv.k0H,sv.k0[1])+", at a clinic visit "+pc2(sv.k0C,sv.k0[1])+'. A person seen in more than one way counts once in the totals. Routine visits stop at 24 months, so the figure for children 24-59 months is expected to be lower.</p>';}
+  h+='<p class="small muted">Practices asked at home visits are counted per visit in the period. Birth indicators cover births in the period. Immunization is the status at the end of the period among children whose card has been seen. A dash means nothing was measured.</p><div class="row noprint"><button data-act="csv" data-id="coverage">Download this table</button></div></div>';
   // 3 mortality
   const ex=exposure(C,R),ageDth=d=>{const c=by("c",d.subj);return c?diff(d.date,c.dob):null;},cd=D.filter(d=>d.kind==="c").map(ageDth),cnt=f=>cd.filter(f).length,rr=S.cfg.rates,tally=(arr)=>{const o={};arr.forEach(x=>{o[x]=(o[x]||0)+1;});return Object.keys(o).sort((a,b)=>o[b]-o[a]).map(k=>[k,o[k]]);};
   const va=D.filter(d=>d.va);
@@ -1883,7 +1905,7 @@ function vSet(){
   h+=pzSettings();
   if(S.sess.role==="admin")h+=locSet();
   if(S.sess.role==="admin")h+='<div class="card"><h3>Neighbor Groups and Care Groups</h3><div class="q"><label class="t">Households with a pregnant woman or a child under 24 months for each Care Group Volunteer (her own included) '+inf("Size of a Neighbor Group","How many households one Care Group Volunteer looks after, counting her own. Ten to fifteen is usual in Care Groups: with more, she cannot visit each household every two weeks.","The Neighbor Groups page uses this number when it proposes groups. It does not change groups that are already fixed.")+'</label><input type="number" min="1" max="40" step="1" data-cfg="ngSize" value="'+NGSIZE()+'"></div><div class="q"><label class="t">Care Group Volunteers (Neighbor Groups) for each CHW</label><input type="number" min="1" max="40" step="1" data-cfg="cgSize" value="'+CGSIZE()+'"></div><p class="small muted">With these numbers one CHW serves about '+NGSIZE()*CGSIZE()+" households. The Neighbor Groups page uses them when it proposes groups and areas. Changing them does not change groups that are already fixed.</p></div>";
-  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.50. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
+  h+='<div class="card"><h3>Data</h3><p class="small muted">Pilot build 0.51. '+(S.mode==="live"?"Records are kept on this tablet and sent to the server when a connection is available."+(S.auth&&S.auth.last?" Last sync: "+new Date(S.auth.last).toLocaleString()+".":"")+" "+dirtyN()+" records waiting to be sent.":"Example mode: nothing is sent to the server, and example records are rebuilt each time the app opens.")+'</p><div class="row"><button data-act="export">Export records from this tablet (file)</button>'+(S.mode==="live"?'<button data-act="sync">'+esc(t("Sync now"))+'</button><button data-act="signout">'+esc(t("Sign out"))+"</button>":'<button data-act="cleardemo">'+esc(t("Leave example mode"))+"</button>")+'</div><p class="small muted" id="outmsg"></p></div>';
   return h;}
 
 /* >>> src/geo (do not edit here; edit src/geo_core.js, src/geo_mch.js and src/pages.js, then run build.py) >>> */
@@ -3750,7 +3772,7 @@ document.addEventListener("click",e=>{
   if(A==="closefu"){stash();if(S.sess.role!=="chw"&&S.sess.role!=="sup")return;const r=by("r",F.id),a=F.a||{},K=F.keep||{};if(a.fclose===undefined){F.ctried=1;return keep();}
     r.st=a.fclose===1?"elsewhere":"refused";r.closed={d:TODAY,by:S.sess.id,note:(K.f_fucnote||"").trim()};if(a.fclose===1&&(K.f_fufac||"").trim())r.closed.fac=K.f_fufac.trim();put("r",r);return go("refs");}
   if(A==="counter")return go("counter",{id:d.id});
-  if(A==="savecounter"){const r=by("r",F.id);r.st="done";r.dx=val("f_dx");r.tx=val("f_tx");r.fu=val("f_fu");put("r",r);return go("refs");}
+  if(A==="savecounter"){const r=by("r",F.id);r.st="done";r.cd=TODAY;r.dx=val("f_dx");r.tx=val("f_tx");r.fu=val("f_fu");put("r",r);return go("refs");}
   if(A==="death")return go("death",{kind:d.kind,id:d.id,a:{}});
   if(A==="va"){const x=by("d",d.id);return go("death",{kind:x.kind,id:x.subj,did:x.id,a:{}});}
   if(A==="savedeath"){const a=F.a,p=subj(F.kind,F.id),PL=["Home","Relative's house","Hospital","Clinic","Other"],old=F.did?by("d",F.did):null,need=[];

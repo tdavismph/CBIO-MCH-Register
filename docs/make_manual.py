@@ -11,7 +11,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Table, TableStyle, 
 SRC = sys.argv[1] if len(sys.argv) > 1 else "shots"
 OUT = sys.argv[2] if len(sys.argv) > 2 else "CBIO_MCH_Register_User_Manual.pdf"
 HERE = os.path.dirname(os.path.abspath(__file__)); JPG = os.path.join(HERE, "shots"); os.makedirs(JPG, exist_ok=True)
-VER, DATE = "0.50", "10 December 2026"
+VER, DATE = "0.51", "10 December 2026"
 URL = "https://tdavismph.github.io/CBIO-MCH-Register/"
 INK, MUTED, LINE, BAND, ACC = colors.HexColor("#16302b"), colors.HexColor("#5b6b68"), colors.HexColor("#c9d3d1"), colors.HexColor("#e6eeec"), colors.HexColor("#1f66a8")
 st = lambda n, **k: ParagraphStyle(n, fontName=k.pop("font", "Helvetica"), textColor=k.pop("color", INK), **k)
@@ -473,7 +473,7 @@ A(table(["Report", "What it shows"], [
     ["1. Programme summary", "Lives saved and DALYs averted to date, households, and activity in the period: births, registrations, home visits by each tier, sick child checks, children ill at a visit, danger signs found, referrals by outcome, and the reasons families gave for not yet going to the facility."],
     ["Lives saved, measured", "From month 12, and for all areas: the deaths expected among the children on the Register at baseline mortality, minus the deaths recorded, with a 95% interval for chance. A warning appears when fewer than half the expected deaths have been recorded, since each missed death would count as a life saved. The modelled figure stays the main estimate."],
     ["Cost for each life saved", "From month 12, and for all areas: direct costs to date, cost for each life saved and for each DALY averted (3% discount), marked provisional until month 24; from month 24, the same for the last 12 months; and the cost per beneficiary over the last 12 months."],
-    ["2. Coverage and practices", "Each indicator for the period, beside the previous period and the baseline. Since build 0.48 it includes first antenatal contact in months 1 to 3, husband or partner at antenatal care, pentavalent 1 and 3 before the first birthday, father or partner at a vaccination visit, and advice or treatment sought for every illness the child had (counselling on ORS and zinc by the CHW or a volunteer counts for diarrhoea; a second line counts the CHW only)."],
+    ["2. Coverage and practices", "Each indicator for the period, beside the previous period and the baseline. It opens with the population served: caregivers, children under 24 months and, separately, children aged 24 to 59 months seen at a home visit, a group session or a clinic visit in the 6 months to the end of the period, with a note on how many were seen in each way. It also includes first antenatal contact in months 1 to 3, husband or partner at antenatal care, pentavalent 1 and 3 before the first birthday, father or partner at a vaccination visit, and advice or treatment sought for every illness the child had (counselling on ORS and zinc by the CHW or a volunteer counts for diarrhoea; a second line counts the CHW only)."],
     ["3. Mortality", "Deaths in the period by age group, with the suspected cause, the delays found in verbal autopsies and the place of death."],
     ["4. Worker activity", "Visits made as a share of those expected, for each CHW; for each volunteer when one area is chosen."],
     ["Meetings and group sessions", "Care Group meetings recorded and volunteers present, and group sessions held, by Care Group."],
