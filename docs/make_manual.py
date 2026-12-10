@@ -11,7 +11,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Table, TableStyle, 
 SRC = sys.argv[1] if len(sys.argv) > 1 else "shots"
 OUT = sys.argv[2] if len(sys.argv) > 2 else "CBIO_MCH_Register_User_Manual.pdf"
 HERE = os.path.dirname(os.path.abspath(__file__)); JPG = os.path.join(HERE, "shots"); os.makedirs(JPG, exist_ok=True)
-VER, DATE = "0.44", "9 December 2026"
+VER, DATE = "0.50", "10 December 2026"
 URL = "https://tdavismph.github.io/CBIO-MCH-Register/"
 INK, MUTED, LINE, BAND, ACC = colors.HexColor("#16302b"), colors.HexColor("#5b6b68"), colors.HexColor("#c9d3d1"), colors.HexColor("#e6eeec"), colors.HexColor("#1f66a8")
 st = lambda n, **k: ParagraphStyle(n, fontName=k.pop("font", "Helvetica"), textColor=k.pop("color", INK), **k)
@@ -66,7 +66,7 @@ def footer(c, d):
 doc = SimpleDocTemplate(OUT, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=16 * mm, bottomMargin=17 * mm, title="CBIO+ MCH Register: User Manual", author="Impact Global Health Alliance")
 W = doc.width; S = []; A = S.append
 
-LOCY = (6530, 7534)   # top of "Where visits were recorded" and of its spot-check list on the Reports page for one area (make_shots.py prints them as MARKS1)
+LOCY = (7460, 8464)   # top of "Where visits were recorded" and of its spot-check list on the Reports page for one area (make_shots.py prints them as MARKS1)
 
 # ------------------------------------------------------------------ cover and contents
 A(Spacer(1, 30 * mm)); A(Paragraph("CBIO+ MCH Register", T0)); A(Paragraph("User manual for Care Group Volunteers, Community Health Workers, Supervisors, census pairs, facility staff, Translators and the Administrator", T1))
@@ -225,6 +225,7 @@ A(fig("A volunteer's Due list.", ("cgv_due", (0, 760)), w=112 * mm))
 A(Paragraph("4.2 Make a home visit", H2))
 A(steps("Tap <b>Start visit</b> on the card. At the first visit to a household the Register asks for permission first (section 3.2). The form then shows the questions for the stage the woman or child is in, with the number of items and the expected time.",
         "Answer each question by tapping <b>Yes</b> or <b>No</b>, tapping the choices that apply, or typing a number. Questions start unanswered, and each Yes/No question and each list needs an answer before the visit can be saved. Where a list offers several choices (danger signs, vaccines on the card), tap every choice that applies, or <b>None of the above</b>.",
+        "Some questions appear only when they apply. At a pregnancy visit with at least one antenatal contact, the form asks once for the <b>month of pregnancy at the first contact</b> (from the card), and asks whether her <b>husband or partner</b> went with her to at least one contact. From 9 months the child visit asks whether the father or the mother's partner went to a <b>vaccination visit</b>. When pentavalent 1 or 3 is ticked for a child aged 12 months or more, record from the card whether it was given <b>before the first birthday</b>. When the child was ill in the last 2 weeks, the form asks whether <b>advice or treatment was sought</b> for each illness, and for diarrhoea whether the CHW or a volunteer counselled the family on ORS and zinc.",
         "If you want the CHW to see this household for any reason, tap <b>Ask for CHW support</b>.",
         "Tap <b>Save</b>. The Register then offers the counselling pages that fit this visit (section 6)."))
 A(Paragraph("4.3 When there is a danger sign", H2))
@@ -262,6 +263,18 @@ A(Paragraph("The answer is kept with the visit, and the CHW or the supervisor ma
             "Enter each visit at the visit; weighing, measuring the arm and looking at the home can only be done properly at the home. With the example data the Register does not read the tablet's real location.", P))
 A(Spacer(1, 8))
 
+A(Paragraph("4.9 A child who is ill today, and a sick brother or sister", H2))
+A(Paragraph("Every child visit asks <b>Is the child ill today?</b>: diarrhoea, cough or difficult breathing, or fever. In this programme volunteers and CHWs do not treat: they assess, refer and counsel.", P))
+A(bullets("<b>Cough or difficult breathing.</b> Count the child's breaths for one full minute while the child is calm: tap <b>Count breaths</b> and tap the large button once for each breath, or type the number. The Register shows the result against the cut-off for the child's age: 60 or more a minute under 2 months, 50 or more from 2 to 11 months, 40 or more from 12 to 59 months. Fast breathing is a danger sign: the visit saves at once with an urgent referral.",
+          "<b>Diarrhoea.</b> Counsel ORS after each loose stool, more breast milk and fluids, and continued feeding. The Register adds a referral to the health facility for zinc.",
+          "<b>Fever.</b> In a malaria area the Register adds a referral for a malaria test the same day. Elsewhere, counsel fluids and light clothing, and going to the facility if the fever lasts more than 2 days or a danger sign appears.",
+          "A yellow box on the form gives this advice, and the counselling pages for the illness follow the visit. A volunteer also tells her CHW about the child the same day."))
+A(fig("A child ill today: the breath count, and the advice on the form.", ("sick_visit", None), w=110 * mm, maxh=110 * mm))
+A(Paragraph("Every home visit also asks <b>Is any other child under five in this household ill today?</b> The household's page lists its children under five: enrolled children, children aged 2 to 4 listed at the census, and a button to add another child aged 2 to 4. When the answer was Yes, the card is outlined in red. "
+            "Tap <b>Sick child check</b> for the child. The check asks about illness today and danger signs, and counts breaths for a cough. It is not a home visit: it does not change the monthly schedule. A child added for a check is not enrolled for home visits and is left out of the indicators, the model and the mortality figures, but a referral made for the child appears on the Due list until it is completed.", P))
+A(fig("The household's children under five, after the family said another child is ill.", ("sib_card", None), w=120 * mm, maxh=50 * mm))
+A(Spacer(1, 8))
+
 # ------------------------------------------------------------------ 5
 A(Paragraph("5. Community Health Worker: step by step", H1))
 A(Paragraph("The CHW has ten tabs: <b>Due list</b>, <b>Register</b>, <b>Referrals</b>, <b>Contact</b>, <b>Meetings</b>, <b>Counselling pages</b>, <b>Map</b>, <b>QIVC</b>, <b>My results</b> and <b>Settings</b>. Her lists cover all households of her Care Group.", P))
@@ -272,7 +285,7 @@ A(fig("A CHW's Due list.", ("chw_due", (0, 760)), w=112 * mm))
 A(Paragraph("5.2 Make a scheduled visit", H2))
 A(steps("Tap <b>Start visit</b>. The CHW's form includes measurements at some visits: weight, temperature and breathing rate for a newborn or a sick child, and blood pressure for a woman.",
         "Copy the vaccines from the child's card by tapping each one that has been given.", "Tap <b>Save</b>. A danger sign creates a referral, as for the volunteer, and the counselling pages follow a visit without a danger sign."))
-A(Paragraph("<b>Start visit</b> appears when a scheduled visit falls due. At other times the person's page shows the date of the next visit, and <b>Follow-up visit</b> records an unscheduled visit, for example to a sick child. A CHW visit also clears the volunteer's request for support.", P))
+A(Paragraph("<b>Start visit</b> appears when a scheduled visit falls due. At other times the person's page shows the date of the next visit, and <b>Follow-up visit</b> records an unscheduled visit, for example to a sick child. A CHW visit also clears the volunteer's request for support. The follow-up visit asks whether the child is ill today, as in section 4.9; where CHWs treat sick children (a switch in Settings, section 9.4), it also asks what treatment was given.", P))
 A(fig("The CHW's form for a newborn visit.", ("chw_visit", (225, 1420)), w=100 * mm, maxh=125 * mm))
 A(Paragraph("5.3 Record a birth", H2))
 A(steps("Open the pregnant woman from the <b>Register</b> or the <b>Due list</b> and tap <b>Record birth</b>.",
@@ -306,18 +319,21 @@ A(Spacer(1, 8))
 
 # ------------------------------------------------------------------ 6
 A(Paragraph("6. Counselling pages", H1))
-A(Paragraph("The Register has 29 counselling pages in four groups: pregnancy, newborn, child and household. Each page has a picture, an opening question, the messages to explain and a commitment to ask for. "
+A(Paragraph("The Register has 30 counselling pages in four groups: pregnancy, newborn, child and household. Each page has a picture, an opening question, the messages to explain and a commitment to ask for. "
             "The pictures were drawn for this Register and show one family in one village, with the husband, the mother-in-law, the father-in-law or a neighbour taking part. "
             "The last points on each page speak to what other families do and approve of, and to the mother's confidence that she can do it. <b>All pages are drafts for review: not yet pre-tested or clinically reviewed.</b>", P))
 A(fig("The Counselling pages tab.", ("pages", (270, 1060)), w=118 * mm, maxh=100 * mm))
 A(Paragraph("6.1 After a home visit", H2))
 A(Paragraph("When a visit without a danger sign is saved, the Register offers up to four pages, one at a time, in this order.", P))
 A(bullets("<b>From today's answers.</b> Pages for the practices where an answer showed a problem, for example a No to iron tablets or a vaccine still due. Breastfeeding, first foods and family planning come first when a visit finds many problems.",
+          "<b>From the illness today.</b> When the child is ill today, the pages on diarrhoea, cough and fever open for that illness.",
           "<b>Looking ahead.</b> Pages for what the family will need before the next visits, by the stage of the pregnancy or the age of the child: for example newborn care in the last eight weeks of pregnancy, and first foods, safe water and handwashing before six months. "
           "Whoever visits in that period, CHW or volunteer, is offered the page; once either has recorded it as counselled, it is not offered again in that period. A follow-up visit to a sick woman or child keeps to the illness."))
 A(steps("Show the picture and ask <b>What do you see in this picture?</b> and the page's own question.", "Explain the messages. Ask for the commitment, ask what could make it difficult, and help the family to find a way. Praise what they already do well.",
         "Record what happened: <b>Counselled: the family agreed to try</b>, <b>Counselled: no agreement yet</b>, or <b>Not counselled today</b>. Then tap <b>Next page</b> or <b>Finish</b>."))
 A(fig("A looking-ahead page offered after a visit (left), and the answer recorded for the page (right).", ("counsel", (270, 1010)), ("counsel", (1010, 1830)), maxh=125 * mm))
+A(Paragraph("The page <b>Fathers at antenatal care and vaccinations</b> (build 0.50) opens when the husband or partner did not go to antenatal care or to a vaccination visit, and is offered ahead in early pregnancy and before the first vaccinations.", P))
+A(fig("The page on fathers at antenatal care and vaccinations.", ("page_partner", None), w=100 * mm, maxh=95 * mm))
 A(Paragraph("Any page can also be opened from the <b>Counselling pages</b> tab, for a home visit, a Care Group meeting, a group session or a talk at the health facility.", P))
 A(Spacer(1, 8))
 
@@ -341,6 +357,7 @@ A(Paragraph("7.3 KPC survey interviews", H2))
 A(Paragraph("When the Administrator turns the KPC survey on, the census pairs interview a sample of households: at the baseline, households chosen at intervals during the census; in later rounds, households drawn at random from the Register, "
             "listed for the pair under <b>KPC interviews to do</b> with the landmark and a link that opens the location in a map app. One interview covers one child chosen at random in each age group (0 to 23 months and 24 to 59 months) and the household. "
             "KPC interviews are recorded by census pairs only. CHWs and volunteers never receive them, so that the survey stays independent of the workers whose results it checks. A household that answered Census only or No is not drawn.", P))
+A(Paragraph("Since build 0.48 the interview also asks the month of the first antenatal contact, whether the husband or partner went to antenatal care and to a vaccination visit, whether pentavalent 1 and 3 were given before the first birthday (from the card), and, for diarrhoea and fever, whether advice or treatment was sought and who counselled the family. Fever is asked in every area.", P))
 A(Paragraph("7.4 The map", H2))
 A(Paragraph("Every worker has a map of the households in her scope, drawn on buildings, roads and landmarks. Tap a square to see whose house it is and how to find it. Drag to move the map; pinch, or use + and -, to zoom. "
             "The red line is the boundary of the project area; each coloured boundary is one Care Group area, and the dashed outlines inside it are its Neighbor Groups.", P))
@@ -407,27 +424,30 @@ A(Paragraph("The Workers page shows when each worker's tablet last connected.", 
 A(fig("The Workers page: one Care Group (left) and the forms for adding workers (right).", ("adm_staff", (340, 915)), ("adm_staff", (4880, 5840)), maxh=110 * mm))
 A(Paragraph("9.3 The Administrator's tabs", H2))
 A(table(["Tab", "Contents"], [
-    ["Overview", "Lives saved to date, households, visits on time, open referrals, measured mortality, baseline mortality from the census, delays found in verbal autopsies, and a row for each CHW area with the date her tablet last connected."],
+    ["Overview", "Lives saved to date (modelled, and measured from deaths recorded), cost for each life saved, households, visits on time, open referrals, measured mortality, baseline mortality from the census, delays found in verbal autopsies, and a row for each CHW area with the date her tablet last connected."],
     ["Reports", "Reports for a chosen period and area, with printing and downloads (section 10)."],
     ["QIVC", "Scores from observations of each CHW and volunteer, by Care Group (section 8)."],
     ["Indicators", "Every coverage indicator, cumulative, with numerator and denominator."],
-    ["Model", "The lives-saved calculation: each intervention with its baseline coverage, current coverage and lives saved; the settings (baseline mortality, effect sizes, causes of death); the programme cost, for the cost of each life saved; and a check of the model against a published result."],
+    ["Model", "The lives-saved calculation: each intervention with its baseline coverage, current coverage and lives saved; the settings (baseline mortality, effect sizes, causes of death); the project's start date and direct costs for each project year, for the cost of each life saved; and a check of the model against a published result."],
     ["Register", "All households, with search."], ["Referrals", "All referrals and their status."],
     ["Census map", "All households, landmarks, the boundary of the project area, and the choice of the map area (section 7)."],
     ["Neighbor Groups", "Neighbor Groups and Care Group areas (section 7.5)."],
-    ["Counselling pages", "The 29 pages (section 6)."], ["Workers", "All accounts (section 9.2)."],
+    ["Counselling pages", "The 30 pages (section 6)."], ["Workers", "All accounts (section 9.2)."],
     ["Translations", "Kiswahili and other languages (section 9.6)."],
     ["Settings", "Area settings, visit and immunization schedules, DHIS2 codes, KPC survey, pulse surveys, the size of Neighbor Groups and Care Groups, and export of this tablet's records."]], [W * .20, W * .80]))
 A(Spacer(1, 6))
 A(fig("The Administrator's Overview page with the example data (upper part).", ("adm_admin", (270, 1100)), w=112 * mm, maxh=105 * mm))
+A(Paragraph("<b>Project costs.</b> On the Model tab, the card <b>Project direct costs</b> holds the project's start date (empty means the date of the first registration) and its direct costs for each project year: the budget while a year is under way, then what was spent. Each year's cost is spread evenly over its 12 months.", P))
+A(fig("Project direct costs on the Model tab.", ("cost_set", None), w=110 * mm, maxh=70 * mm))
 A(Paragraph("9.4 Area settings", H2))
-A(Paragraph("Three switches on the <b>Settings</b> tab fit the Register to the programme area. They are saved with the programme's settings and reach the workers' tablets at their next sync. An <b>i</b> beside a setting explains it.", P))
+A(Paragraph("Four switches on the <b>Settings</b> tab fit the Register to the programme area. They are saved with the programme's settings and reach the workers' tablets at their next sync. An <b>i</b> beside a setting explains it.", P))
 A(bullets("<b>Malaria-endemic area.</b> When this is off, the questions on treated nets and on malaria testing for fever are not asked, their counselling pages are not offered, and nets are left out of the lives-saved model.",
+          "<b>CHWs treat sick children</b> (community case management). Off by default. Leave it off unless CHWs are trained, supplied and supervised to treat diarrhoea, pneumonia and malaria at home. When it is on, a CHW's visit adds no referral for diarrhoea or fever, and her follow-up visit asks what treatment was given. Volunteers always refer.",
           "<b>Malaria vaccine.</b> Adds the malaria vaccine doses to the immunization schedule. Check the dose ages against the national schedule before use.",
           "<b>Yellow fever vaccine.</b> Adds the yellow fever dose at 9 months."))
 A(Paragraph("Under <b>Where visits are recorded</b> the Administrator sets the distance, in metres, beyond which a worker is asked where she is (section 4.8). The default is 100. The accuracy that the tablet reports for its own reading and for the census reading of the house is added to this number, "
             "and a reading less precise than 50 metres is never questioned. Use a larger number where compounds or farms are large. Tell every worker that the place of each visit is recorded.", P))
-A(fig("The area settings.", ("adm_set", (480, 790)), w=112 * mm))
+A(fig("The area settings.", ("adm_set", (480, 850)), w=112 * mm))
 A(Paragraph("9.5 Phone numbers, the Contact page, KPC survey and pulse surveys", H2))
 A(Paragraph("<b>Phone numbers and contact.</b> Each country decides whether to use these. <b>Ask for phone numbers</b>: off means no phone questions anywhere, and the Contact page is off too; numbers already recorded are kept but not shown. "
             "<b>Contact page (texts and calls)</b>: off means no Contact tab, and the phone question asks only for the number. If the Contact page is switched on after the census has started, families already asked were not asked about messages: the next home visit by the volunteer or the CHW shows a short card asking them.", P))
@@ -436,7 +456,7 @@ A(Paragraph("<b>KPC survey.</b> In Settings the Administrator turns the baseline
             "The KPC report compares each round with the figures from home-visit records (section 10).", P))
 A(Paragraph("<b>Pulse surveys.</b> With pulse surveys enabled, the Administrator writes one question with two to four answers and its first and last day. The CHW or volunteer asks it once in each household visited, after the danger signs, and never when a danger sign is found. "
             "The Register adds a last choice, \"Not asked, or declined to answer\". A tablet receives the question at its next sync, so send a question out two to three weeks before its first day where tablets connect only now and then. Results appear on the Reports page.", P))
-A(fig("Pulse surveys in Settings.", ("adm_set", (5036, 5796)), w=112 * mm, maxh=95 * mm))
+A(fig("Pulse surveys in Settings.", ("adm_set", (5090, 5850)), w=112 * mm, maxh=95 * mm))
 A(Paragraph("9.6 Translations", H2))
 A(Paragraph("The Translator and the Administrator have a <b>Translations</b> tab. Two sets of text can be translated: the buttons, menus and questions of the forms, and the counselling pages. Each language has an On/Off switch for each set and a Reviewed switch. "
             "While a set is Off, only the Translator and the Administrator see the translation, to check it. Until a person who speaks the language from childhood has reviewed every line, the counselling pages carry the label \"draft translation, not yet reviewed by a native speaker\". "
@@ -450,8 +470,10 @@ A(Paragraph("10. What the reports can tell you", H1))
 A(Paragraph("Open <b>Reports</b>, choose the <b>Period</b> (last month, last quarter, last 12 months or since start) and the <b>Area</b> (all areas, or one CHW's Care Group). <b>Print or save as PDF</b> prints the page; <b>Download this table</b> under any table saves it as a CSV file "
             "(a plain table that opens in Excel or Google Sheets). All reports use the CHW's visits and the volunteers' visits together. Lives saved and DALYs averted are always shown to date, because the model needs the whole observation time to give a stable figure.", P))
 A(table(["Report", "What it shows"], [
-    ["1. Programme summary", "Lives saved and DALYs averted to date, households, and activity in the period: births, registrations, home visits by each tier, danger signs found, referrals by outcome, and the reasons families gave for not yet going to the facility."],
-    ["2. Coverage and practices", "Each indicator for the period, beside the previous period and the baseline."],
+    ["1. Programme summary", "Lives saved and DALYs averted to date, households, and activity in the period: births, registrations, home visits by each tier, sick child checks, children ill at a visit, danger signs found, referrals by outcome, and the reasons families gave for not yet going to the facility."],
+    ["Lives saved, measured", "From month 12, and for all areas: the deaths expected among the children on the Register at baseline mortality, minus the deaths recorded, with a 95% interval for chance. A warning appears when fewer than half the expected deaths have been recorded, since each missed death would count as a life saved. The modelled figure stays the main estimate."],
+    ["Cost for each life saved", "From month 12, and for all areas: direct costs to date, cost for each life saved and for each DALY averted (3% discount), marked provisional until month 24; from month 24, the same for the last 12 months; and the cost per beneficiary over the last 12 months."],
+    ["2. Coverage and practices", "Each indicator for the period, beside the previous period and the baseline. Since build 0.48 it includes first antenatal contact in months 1 to 3, husband or partner at antenatal care, pentavalent 1 and 3 before the first birthday, father or partner at a vaccination visit, and advice or treatment sought for every illness the child had (counselling on ORS and zinc by the CHW or a volunteer counts for diarrhoea; a second line counts the CHW only)."],
     ["3. Mortality", "Deaths in the period by age group, with the suspected cause, the delays found in verbal autopsies and the place of death."],
     ["4. Worker activity", "Visits made as a share of those expected, for each CHW; for each volunteer when one area is chosen."],
     ["Meetings and group sessions", "Care Group meetings recorded and volunteers present, and group sessions held, by Care Group."],
@@ -464,9 +486,11 @@ A(table(["Report", "What it shows"], [
     ["Pulse survey", "Answers to each question, by Care Group."],
     ["Phone numbers and messages", "Households still in contact: asked about a phone, numbers recorded (of which shared), no phone, preferred not to give one; agreed to messages (of which general wording only), declined messages."]], [W * .28, W * .72]))
 A(Spacer(1, 8))
-A(fig("Report 1, Programme summary (upper part).", ("adm_rep", (270, 1500)), w=105 * mm, maxh=125 * mm))
-A(fig("The report on consent and visits stopped.", ("adm_rep", (6460, 7170)), w=112 * mm, maxh=95 * mm))
-A(fig("The report on phone numbers and messages.", ("adm_rep", (7172, 7610)), w=112 * mm, maxh=80 * mm))
+A(fig("Lives saved measured from deaths recorded, with the example data.", ("meas_card", None), w=110 * mm, maxh=70 * mm))
+A(fig("Cost for each life saved, with the example data.", ("cost_card", None), w=110 * mm, maxh=90 * mm))
+A(fig("Report 1, Programme summary (upper part).", ("adm_rep", (270, 1560)), w=105 * mm, maxh=125 * mm))
+A(fig("The report on consent and visits stopped.", ("adm_rep", (7800, 8510)), w=112 * mm, maxh=95 * mm))
+A(fig("The report on phone numbers and messages.", ("adm_rep", (8512, 8950)), w=112 * mm, maxh=80 * mm))
 A(Paragraph("<b>How lives saved is calculated.</b> For each intervention the model takes the change in coverage from the baseline to the current level, the share of deaths from the causes the intervention acts on, and its published effect size, in three age bands (0 to 27 days, 1 to 23 months and 24 to 59 months). "
             "It is a simplified form of the Lives Saved Tool method and gives a modelled figure with a range, not a count of deaths prevented. The Model tab shows every input, and values marked \"assumed\" should be replaced with project baseline data.", P))
 A(Spacer(1, 8))

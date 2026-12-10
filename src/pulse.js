@@ -16,7 +16,7 @@ const pzAsked=(hhId,z)=>(vix().h[hhId]||[]).some(v=>v.pz&&v.pz.id===z.id);
 /* The question for a visit to this woman or child, or null. */
 function pzFor(p){if(!p||!["chw","chv"].includes(S.sess.role))return null;const z=pzNow();return z&&pzPick(p.hhId,z)&&!pzAsked(p.hhId,z)?z:null;}
 /* The visit's questions, with the pulse question placed after the danger signs. */
-function pzQs(slot,role,a,p){const qs=questions(slot,role,a,p),z=pzFor(p);if(!z)return qs;
+function pzQs(slot,role,a,p){const qs=questions(slot,role,a,p),z=slot==="SK"?null:pzFor(p);if(!z)return qs;   // build 0.50: no pulse question at a sick child check
   let i=-1;qs.forEach((q,k)=>{if(/_danger$/.test(q.id))i=k;});
   const out=qs.slice();out.splice(i+1,0,{id:"pz",ty:"pick",label:z.q,opts:z.opts.concat([PZNA]),pz:z});return out;}
 /* Moves the answer out of the visit's ordinary answers. */

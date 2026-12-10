@@ -57,13 +57,13 @@ const CPAGES=[
  ["vax","Child","Vaccines on time","moz",(a,s,p,due)=>due>0,"What is this baby receiving?",
   ["Vaccines protect your child from measles, pneumonia, diarrhoea, polio and other diseases that kill.","Each vaccine works best at the age shown on the card. Take the child on the date written there.","A mild fever or a sore leg afterwards is normal and passes in a day or two.","Keep the card safe and bring it to every visit."],
   "On which day will you take the child for the vaccine that is due?"],
- ["ors","Child","Diarrhoea: ORS and zinc","bur",a=>a.c_ors===0||a.c_zinc===0,"What is this mother giving her child?",
+ ["ors","Child","Diarrhoea: ORS and zinc","bur",a=>a.c_ors===0||a.c_zinc===0||(a.c_now||[]).includes(0),"What is this mother giving her child?",
   ["Start ORS as soon as diarrhoea begins, and give it after every loose stool.","Give zinc once a day for the full 10 days, even after the diarrhoea stops: half a tablet under six months of age, a whole tablet from six months.","Keep breastfeeding and feeding. Offer extra food for two weeks afterwards.","Go to the health facility at once for blood in the stool, sunken eyes, a child who cannot drink, or a child who is very sleepy."],
   "Will you give the zinc every day until all ten days are done?"],
- ["pneu","Child","Cough with fast or difficult breathing","moz",a=>a.c_pneu===0,"How can you tell that these children need a health worker?",
+ ["pneu","Child","Cough with fast or difficult breathing","moz",a=>a.c_pneu===0||(a.c_now||[]).includes(1),"How can you tell that these children need a health worker?",
   ["Fast breathing, or the lower chest pulling in with each breath, is a sign of pneumonia.","Take the child to a health worker the same day. Pneumonia can kill within days.","Give the medicine for all the days prescribed, even when the child seems better.","Keep breastfeeding, and give extra fluids and food."],
   "If your child has fast breathing, where will you take the child, and how soon?"],
- ["fever","Child","Fever: a malaria test the same day","moz",a=>a.c_mal===0,"What signs do you see in these children?",
+ ["fever","Child","Fever: a malaria test the same day","moz",a=>a.c_mal===0||(a.c_now||[]).includes(2),"What signs do you see in these children?",
   ["A child with fever needs a malaria test the same day or the next day.","If the test shows malaria, give the full course of medicine, on every day stated.","Go to the health facility at once for fits, a child who cannot drink or breastfeed, repeated vomiting, or a child who is very sleepy.","The whole family sleeps under treated nets every night."],
   "Next time your child has a fever, when will you go for the test?"],
  ["fp","Child","Spacing the next pregnancy","uga",a=>a.c_fp===0,"What are this couple discussing with the health worker?",
@@ -84,6 +84,9 @@ const CPAGES=[
  ["deworm","Child","Deworming every six months from one year","none",a=>a.c_deworm===0,"Why might a child who eats well still not grow well?",
   ["Worms live in the gut and take the child's food and blood. A child with worms grows slowly and tires easily.","From 12 months, every child needs deworming medicine every six months, with vitamin A.","It is given at the health facility and on child health days. Take the card.","Washing hands, using the latrine and wearing shoes help to keep worms away."],
   "When will you take the child for deworming medicine?"],
+ ["partner","Household","Fathers at antenatal care and vaccinations","new",a=>a.p_partner===1||a.c_partner===1,"What is this father doing for his family today?",   // build 0.50: DRAFT for review
+  ["When a husband or partner goes to at least one antenatal contact, he learns the danger signs in pregnancy and helps to make the birth plan. If something goes wrong, he can decide quickly to take her for care.","Going with the mother and baby to a vaccination visit shows the family that he values the vaccines. He hears when the next dose is due and can help them get there on time.","Many fathers here now go with their wives to the first antenatal contact and to a vaccination visit. Health workers welcome them.","If he cannot go, he can still help: paying for transport, caring for the other children, or reminding her of the date on the card."],
+  "Which visit will he go to, and on what day?"],
  ["hw","Household","Washing hands with soap","moz",a=>a.hh_hw===0,"When are the people in these pictures washing their hands?",
   ["Wash hands with soap and running water: after using the latrine, after cleaning a child's bottom, before preparing food, and before eating or feeding a child.","Set up a handwashing place with water and soap beside the latrine and beside the cooking area.","Help young children to wash their hands."],
   "Where will you set up your handwashing place?"],
@@ -112,11 +115,11 @@ const cpGet=id=>CPAGES.find(p=>p.id===id);
    is offered the page; once either has recorded it as counselled in that window it is not offered again.
    [page, "w" (pregnant woman) or "c" (child), first day, last day], in order of priority. DRAFT windows for review. */
 const CPFWD=[
- ["pdanger","w",0,223],["plan","w",0,223],
+ ["pdanger","w",0,223],["plan","w",0,223],["partner","w",0,140],
  ["eibf","w",224,300],["cord","w",224,300],["warm","w",224,300],["pnc","w",224,300],["ebf","w",224,300],
  ["ndanger","c",0,6],["mdanger","c",0,6],["ebf","c",0,13],["cord","c",0,6],["warm","c",0,6],
  ["itn","c",3,27],["hw","c",3,27],
- ["vax","c",7,41],["fp","c",28,97],["ors","c",28,97],["pneu","c",28,97],["vax","c",42,97],["fever","c",42,134],
+ ["vax","c",7,41],["partner","c",7,41],["fp","c",28,97],["ors","c",28,97],["pneu","c",28,97],["vax","c",42,97],["fever","c",42,134],
  ["fp","c",98,182],["cf","c",135,182],["ebf","c",98,150],["water","c",135,182],["hw","c",135,182],
  ["mdd","c",183,273],["vax","c",230,273],["bf","c",244,400],
  ["vita","c",320,365],["deworm","c",320,365],
@@ -138,7 +141,7 @@ function cpFor(slot,a,p,kind){const due=kind==="c"?S.cfg.vax.filter(x=>ageD(p)>=
   if(window.CPLOOK===false){const o=CPAGES.filter(c=>{try{return (cpOld(c.id,slot)||!!c.when(a,slot,p,due))&&cpMal(c.id)&&c.id!=="deworm";}catch(e){return false;}}).slice(0,4).map(c=>c.id);o.fw=[];return o;}
   const pri=id=>{const i=CPPRI.indexOf(id);return i<0?99:i;};
   const prob=CPAGES.filter(c=>{try{return !!c.when(a,slot,p,due)&&cpMal(c.id);}catch(e){return false;}}).map(c=>c.id).sort((x,y)=>pri(x)-pri(y));
-  const fw=slot==="FW"||slot==="FC"?[]:cpAhead(p,kind).filter(id=>!prob.includes(id));   // a follow-up visit to a sick woman or child keeps to the illness
+  const fw=slot==="FW"||slot==="FC"||slot==="SK"?[]:cpAhead(p,kind).filter(id=>!prob.includes(id));   // a follow-up visit to a sick woman or child keeps to the illness
   const P=prob.slice(0,fw.length?3:4),F=fw.slice(0,4-P.length),out=P.concat(F);out.fw=F;return out;}
 const cpPic=c=>c.src==="none"?"":'<img src="pages/'+c.id+'.jpg" alt="" loading="lazy" style="width:100%;max-width:640px;display:block;margin:0 auto 8px;border:1px solid var(--line);border-radius:10px;background:#fff">';
 function cpBody(c){const W="What do you see in this picture?",tr=trP(W)||trP(c.ask);
