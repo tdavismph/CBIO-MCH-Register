@@ -107,6 +107,6 @@ if(typeof document!=="undefined"){
     if(d.trmiss){TRUI.miss=d.trmiss==="1";return again();}
     if(d.trrestore){const x=trAll()[+d.trrestore];if(x){trEdit(TRUI.l,x.s,"");again();}return;}
     if(d.trdel){const c=TRUI.l;if(!c||TRBUILT[c]||live()||!confirm("Remove "+trName(c)+" and every line written for it?"))return;delete trRow().langs[c];delete trRow().pend[c];if(lang===c){lang="en";S.lang="en";}TRUI.l=null;save();return again();}
-    if(d.tradd){const nm=(document.getElementById("trnew").value||"").replace(/\s+/g," ").trim().slice(0,40);if(nm.length<2)return;
+    if(d.tradd){const nm=(document.getElementById("trnew").value||"").replace(/\s+/g," ").trim().slice(0,40);if(nm.length<2){trMsg=["Type the name of the new language in the box first.","warn"];return again();}
       const code="x_"+nm.toLowerCase().replace(/[^a-z]/g,"").slice(0,12);if(code.length<4||trCodes().includes(code)||Object.values(TRBUILT).some(b=>b.name.toLowerCase()===nm.toLowerCase())){trMsg=["That language is already in the list.","warn"];return again();}
       trLg(code).name=nm;trLg(code).onu=false;trLg(code).onp=false;if(live()){Object.assign(trPend(code).flags,{name:nm,onu:false,onp:false});}save();trPush();TRUI.l=code;return again();}});}

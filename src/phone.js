@@ -70,14 +70,15 @@ function phCard(h){if(!h||!conContact(h)||!phCfg())return "";
   return '<div class="card"><div class="row"><h3 class="grow" style="margin:0">'+esc(t("Phone and messages"))+"</h3>"+(phMay()?'<button data-phe="'+h.id+'">'+esc(t(phHas(h)?"Change":"Ask now"))+"</button>":"")+"</div>"+
     "<p>"+esc(t("Phone"))+": <b>"+esc(phTxt(h))+"</b><br>"+esc(t("Messages"))+": <b>"+esc(msgTxt(h))+"</b>"+(h.ph&&h.ph.d?'<br><span class="small muted">Recorded '+esc(h.ph.d)+((by("staff",h.ph.by)||{}).name?" by "+esc(by("staff",h.ph.by).name):"")+"</span>":"")+"</p></div>";}
 function vPh(){const F=UI.f,h=by("hh",F.hh);
-  return '<button class="link" data-go="reg">← '+esc(t("Register"))+'</button><div class="card"><h1>'+esc(t("Phone and messages"))+": "+esc(h.head)+"</h1>"+
+  return '<button class="link" data-phb="1">← '+esc(t("Back"))+'</button><div class="card"><h1>'+esc(t("Phone and messages"))+": "+esc(h.head)+"</h1>"+
     '<div class="do">'+esc(t("Use this when the mother gives a new number, has no phone any more, or changes her answer about messages. She may stop the messages at any time."))+"</div>"+
     phQs(F,k=>F.tried&&k,"f")+(F.tried&&phMiss(F)?'<div class="note bad">'+esc(t("Please complete the items marked."))+"</div>":"")+'<div class="row"><button class="pri" data-phs="1">'+esc(t("Save"))+"</button></div></div>";}
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
   if(d.pha){const F=UI.f||{},o=d.pht==="a"?(F.a=F.a||{}):F;o[d.pha]=o[d.pha]===d.v?null:d.v;return keep();}
   if(d.phe){const h=by("hh",d.phe);return go("ph",{hh:h.id,back:UI.f,bv:UI.view,phs:null,phn:h.ph&&h.ph.n?phShow(h.ph.n):"",msg:null,mh:null});}
+  if(d.phb){const F=UI.f||{},bk=F.back;if(F.bv==="contact")return go("contact",bk);return bk&&bk.kind?go("person",{kind:bk.kind,id:bk.id}):go(F.bv&&F.bv!=="ph"?F.bv:"reg",bk);}   // build 0.54: back to where she came from (it was always the Register, which facility staff and Supervisors do not have)
   if(d.phs){stash();const F=UI.f;F.phn=val("f_phn");if(phMiss(F)){F.tried=1;return keep();}const h=by("hh",F.hh);phSave(h,F);
-    const bk=F.back;if(F.bv==="contact"){if(bk&&bk.keep)delete bk.keep.f_phn;return go("contact",bk);}return bk&&bk.kind?go("person",{kind:bk.kind,id:bk.id}):go("reg");}});
+    const bk=F.back;if(F.bv==="contact"){if(bk&&bk.keep)delete bk.keep.f_phn;return go("contact",bk);}return bk&&bk.kind?go("person",{kind:bk.kind,id:bk.id}):go(F.bv&&F.bv!=="ph"?F.bv:"reg",bk);}});
 /* reports: how many households a message could reach */
 function phRep(chws){if(!phCfg())return "";const ok=new Set(),ids=new Set((chws||[]).map(c=>c.id));for(const s of S.staff)if(ids.has(s.id)||ids.has(s.chwId))ok.add(s.id);
   const H=S.hh.filter(h=>(!ids.size||ok.has(h.chvId))&&conContact(h)&&(hhElig(h)||phHas(h)));if(!H.length)return "";
