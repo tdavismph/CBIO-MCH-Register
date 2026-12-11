@@ -141,9 +141,10 @@ function cpFor(slot,a,p,kind){const due=kind==="c"?S.cfg.vax.filter(x=>ageD(p)>=
   if(window.CPLOOK===false){const o=CPAGES.filter(c=>{try{return (cpOld(c.id,slot)||!!c.when(a,slot,p,due))&&cpMal(c.id)&&c.id!=="deworm";}catch(e){return false;}}).slice(0,4).map(c=>c.id);o.fw=[];return o;}
   const pri=id=>{const i=CPPRI.indexOf(id);return i<0?99:i;};
   const prob=CPAGES.filter(c=>{try{return !!c.when(a,slot,p,due)&&cpMal(c.id);}catch(e){return false;}}).map(c=>c.id).sort((x,y)=>pri(x)-pri(y));
-  const fw=slot==="FW"||slot==="FC"||slot==="SK"?[]:cpAhead(p,kind).filter(id=>!prob.includes(id));   // a follow-up visit to a sick woman or child keeps to the illness
+  const fw=slot[0]==="F"||slot==="SK"?[]:cpAhead(p,kind).filter(id=>!prob.includes(id));   // a follow-up visit to a sick woman or child keeps to the illness
   const P=prob.slice(0,fw.length?3:4),F=fw.slice(0,4-P.length),out=P.concat(F);out.fw=F;return out;}
-const cpPic=c=>c.src==="none"?"":'<img src="pages/'+c.id+'.jpg" alt="" loading="lazy" style="width:100%;max-width:640px;display:block;margin:0 auto 8px;border:1px solid var(--line);border-radius:10px;background:#fff">';
+// build 0.52: the picture keeps its height while it loads, so that tapping an answer under it does not make the page jump to the top
+const cpPic=c=>c.src==="none"?"":'<img src="pages/'+c.id+'.jpg" alt="" width="'+(c.id==="td"?681:1024)+'" height="571" style="width:100%;height:auto;aspect-ratio:'+(c.id==="td"?681:1024)+'/571;max-width:640px;display:block;margin:0 auto 8px;border:1px solid var(--line);border-radius:10px;background:#fff">';
 function cpBody(c){const W="What do you see in this picture?",tr=trP(W)||trP(c.ask);
   return '<div class="card">'+trChip()+"<h2>"+pT(c.title)+"</h2>"+cpPic(c)+(c.src==="none"?'<p class="small muted">This page has no picture yet.</p><div class="say">'+pT(c.ask):'<p class="small muted">'+esc(t("Picture")+": "+t(CPSRC[c.src]))+'</p><div class="say">'+esc(pT1(W)+" "+pT1(c.ask))+(tr?'<span class="pen">'+esc(W+" "+c.ask)+"</span>":""))+"</div><h3>"+esc(pT1("Then explain"))+'</h3><ul style="margin:6px 0 10px 20px;padding:0;font-size:17px;line-height:1.45">'+c.msgs.map(m=>"<li>"+pT(m)+"</li>").join("")+"</ul><h3>"+esc(pT1("Ask for a commitment"))+'</h3><div class="say">'+pT(c.commit)+'</div><p class="small muted">'+esc(pT1("Ask what could make this difficult, and help the family to find a way. Praise what they already do well."))+"</p></div>";}
 function vPages(){const F=UI.f||{};

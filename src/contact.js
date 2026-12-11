@@ -33,6 +33,7 @@ const CTMSG={sw:{
  "Did you manage to make the visit we agreed on? Please reply 1 if yes, 2 if not yet.":"Je, uliweza kufanya ziara tuliyokubaliana? Tafadhali jibu 1 kama ndiyo, 2 kama bado.",
  "Please go for your next antenatal check-up at the health facility, and take your card. These check-ups protect you and your baby.":"Tafadhali nenda kwa uchunguzi wako unaofuata wa kliniki ya wajawazito kituo cha afya, na ubebe kadi yako. Uchunguzi huu unakulinda wewe na mtoto wako.",
  "Please remember your next visit to the health facility, and take your card.":"Tafadhali kumbuka ziara yako inayofuata kituo cha afya, na ubebe kadi yako.",
+ "Please go to the health facility for your tetanus vaccine, and take your card. It protects you and your baby at the birth.":"Tafadhali nenda kituo cha afya kupata chanjo yako ya pepopunda, na ubebe kadi yako. Inakulinda wewe na mtoto wako wakati wa kujifungua.",
  "Your baby is due soon. Please plan to give birth at the health facility: arrange transport, money and someone to go with you. Call me if you need help.":"Mtoto wako anatarajiwa hivi karibuni. Tafadhali panga kujifungulia kituo cha afya: andaa usafiri, pesa na mtu wa kwenda nawe. Nipigie simu kama unahitaji msaada.",
  "Please remember the plan we talked about for the coming weeks. Call me if you need help.":"Tafadhali kumbuka mpango tuliozungumzia kwa wiki zijazo. Nipigie simu kama unahitaji msaada.",
  "Has your baby been born? Please call me or reply, so that I can visit you and the baby.":"Je, mtoto wako amezaliwa? Tafadhali nipigie simu au ujibu, ili niweze kukutembelea wewe na mtoto.",
@@ -67,6 +68,9 @@ function ctOpts(kind,p){const h=by("hh",p.hhId),O=[],role=S.sess.role,kid=kind==
       if(anc<exp-1||!anc)O.push({k:"anc",label:"Remind about antenatal care",note:"Antenatal visits recorded: "+anc+" of "+exp+" expected by now.",
         txt:{h:"Please go for your next antenatal check-up at the health facility, and take your card. These check-ups protect you and your baby.",g:"Please remember your next visit to the health facility, and take your card."},
         call:["Greet her and ask how she is feeling.","Ask when she last went for an antenatal check-up, and when the next one is.","Encourage her to go this week, with her card. Ask what could make it hard, and help her plan."]});
+      if(ga>=196&&(last(p.id,"p_td")??0)<2)O.push({k:"td",label:"Remind about the tetanus vaccine",note:"Tetanus doses recorded: "+(last(p.id,"p_td")??0)+".",   // build 0.52
+        txt:{h:"Please go to the health facility for your tetanus vaccine, and take your card. It protects you and your baby at the birth.",g:"Please remember your next visit to the health facility, and take your card."},
+        call:["Greet her and ask how she is feeling.","Ask how many tetanus doses are on her card.","Encourage her to go this week for the next dose, with her card."]});
       if(left<=28&&left>=-7)O.push({k:"birth",label:"Birth plan: give birth at the facility",note:"Expected date of delivery "+p.edd+".",
         txt:{h:"Your baby is due soon. Please plan to give birth at the health facility: arrange transport, money and someone to go with you. Call me if you need help.",g:"Please remember the plan we talked about for the coming weeks. Call me if you need help."},
         call:["Greet her and ask how she is feeling.","Ask: where will you give birth? How will you get there, day or night? Who will go with you? Is money set aside?","Remind her of the danger signs: bleeding, severe headache or blurred vision, fits, fever, the baby moving less. Any of these: go to the facility at once."]});
@@ -182,9 +186,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-ct]");if(!
   if(d.ct==="vphsave"){const v=by("staff",F.vid),n=phNorm(val("f_vph"));if(!n){MAPUI.note=[phRule().txt,"bad"];return keep();}ctStaffPh(v,n);F.vph=false;if(F.keep)delete F.keep.f_vph;MAPUI.note=["Saved: "+v.name+", "+phShow(n)+".","good"];return keep();}
   const who=()=>F.vid?(by("staff",F.vid)||{}).name:subj(F.kind,F.pid).name,what=()=>{const O=F.vid?ctVolOpts(by("staff",F.vid)):ctOpts(F.kind,subj(F.kind,F.pid));return ((O.find(x=>x.k===F.opt)||{}).label)||"";};
   if(d.ct==="send"){const v=val("f_ctbody");if(!v){MAPUI.note=["Write the message first.","bad"];return keep();}const n=F.vid?by("staff",F.vid).ph:by("hh",subj(F.kind,F.pid).hhId).ph.n;
-    ctAdd({who:who(),what:what(),how:"text"});F.done=true;stash();keep();if(!window.SMSSIM)location.href=ctSms(n,v);return;}   // SMSSIM: the training copy opens no messages app
+    ctAdd({who:who(),what:what(),how:"text",pid:F.vid?null:F.pid,k:F.opt});F.done=true;stash();keep();if(!window.SMSSIM)location.href=ctSms(n,v);return;}   // SMSSIM: the training copy opens no messages app
   if(d.ct==="dial"){if(window.SMSSIM)e.preventDefault();F.dialled=true;setTimeout(keep,300);return;}   // the link itself opens the phone app
-  if(d.ct==="res"){ctAdd({who:who(),what:what(),how:"call",res:d.v});F.answered=true;return keep();}
+  if(d.ct==="res"){ctAdd({who:who(),what:what(),how:"call",res:d.v,pid:F.vid?null:F.pid,k:F.opt});F.answered=true;return keep();}
   if(d.ct==="ans"){const p=subj(F.kind,F.pid),O=ctOpts(F.kind,p),o=O.find(x=>x.k===F.opt),r=o&&by("r",o.ask),v=+d.v;
     if(r&&v>=0){r.fl=(r.fl||[]).concat([{d:TODAY,by:S.sess.id,st:v,note:F.how==="text"?"Answer by text message":"Answer by phone"}]);put("r",r);}
     ctAdd({who:who(),what:what(),how:F.how,res:CTANS.find(a=>a[0]===v)[1]});F.answered=true;MAPUI.note=[v>=0?"Kept on the referral as a follow-up entry.":"Recorded: no answer.","good"];return keep();}});
