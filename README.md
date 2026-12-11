@@ -2,7 +2,14 @@
 
 A maternal and child health home visit register for Community Health Workers (CHWs) and Care Group Volunteers (CGVs) in CBIO+ programs. Kenya is the first country configuration.
 
-**Status: pilot build 0.54.** New in 0.54 (no server change), from a pass through every role, tab and button:
+**Status: pilot build 0.55.** New in 0.55 (no server change):
+
+- **Refer to health facility** on a person's record now asks the reason first (the danger signs for that person, or another reason that is written) and makes the referral only on Save the referral. One touch used to make a referral with no reason. A person with an open referral is not referred a second time.
+- **Confirm arrival at facility** can be taken back with Undo: not arrived yet on the same card.
+- **Kiswahili (draft, not yet reviewed)** for the Contact page (options, notes, call scripts), the phone and message questions read to the mother, the Meetings and Group session pages, the reminders above the Due list, the CHW's supervision list and the referral form: about 215 lines. Lines with a value in them are now written with tf("... {0} ...", value) so that a Translator can move the value within the sentence. The texts sent to a volunteer from the CHW's Contact page are still composed in English.
+- **User manual** (docs/CBIO_MCH_Register_User_Manual.pdf) brought up to 0.55: the next step on each Due list card, the focused follow-up visits, number boxes, the stopwatch, a person's record (RHV and History), referring with a reason, the facility's Patients page, and three new problems and solutions.
+
+Earlier, in 0.54 (from a pass through every role, tab and button):
 
 - **Number boxes.** Every field that expects a number has a minus and a plus button and a range (NUMSPEC in index.html). Small counts (antenatal contacts, month of the first contact, tetanus doses, food groups, and the census counts of women, births, stillbirths and maternal deaths) use the buttons only, so no keyboard opens. Measurements (MUAC, blood pressure, weight, temperature, breaths, ages, birth weight, people in the household) can also be typed; a value outside the range, or not a number, is removed and the range is shown. Minus at the lowest value empties the box. A breath count under 10 or over 120 from the counter is not kept.
 - **A person's record.** The visit table is now headed RHV (Routine Home Visits) with an information button, column headings (CHW visit, Due date, Status), and the status in words: Done with the date, Missed, Overdue, Due now, Not yet due. In History, a volunteer's visit reads "Monthly visit", a CHW's scheduled visit is marked RHV, and a referral reads "Referral made" with its status.

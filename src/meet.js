@@ -11,12 +11,12 @@ const gmMonth=d=>String(d).slice(0,7);
 const GMOTHER="other";
 /* the lesson list: the counselling pages, by group, in the order of the Counselling pages tab (malaria pages only where the country has malaria) */
 function gmTopicQ(kind,k){const v=k.f_gmcp||"",G=["Pregnancy","Newborn","Child","Household"],miss=(UI.f.miss||[]);
-  return '<div class="q'+(miss.includes("cp")?" miss":"")+'"><label class="t" for="f_gmcp">'+(kind==="cg"?"Lesson or topic covered":"Lesson or topic taught")+'</label>'+
+  return '<div class="q'+(miss.includes("cp")?" miss":"")+'"><label class="t" for="f_gmcp">'+esc(t(kind==="cg"?"Lesson or topic covered":"Lesson or topic taught"))+'</label>'+
     '<select id="f_gmcp" data-gmcp="1"><option value="">'+esc(t("Select here"))+"</option>"+
     G.map(g=>'<optgroup label="'+esc(pT1(g))+'">'+CPAGES.filter(c=>c.grp===g&&cpMal(c.id)).map(c=>'<option value="'+c.id+'"'+(v===c.id?" selected":"")+">"+esc(pT1(c.title))+"</option>").join("")+"</optgroup>").join("")+
-    '<option value="'+GMOTHER+'"'+(v===GMOTHER?" selected":"")+">Another topic (type it below)</option></select>"+
-    (v===GMOTHER?'<input id="f_gmtopic" type="text" maxlength="120" placeholder="Type the topic" value="'+esc(k.f_gmtopic||"")+'" style="margin-top:8px"'+(miss.includes("tp")?' class="miss"':"")+">":"")+
-    '<p class="small muted">The lessons are the counselling pages. Choose the one you taught; "Another topic" is for anything else.</p></div>';}
+    '<option value="'+GMOTHER+'"'+(v===GMOTHER?" selected":"")+">"+esc(t("Another topic (type it below)"))+"</option></select>"+
+    (v===GMOTHER?'<input id="f_gmtopic" type="text" maxlength="120" placeholder="'+esc(t("Type the topic"))+'" value="'+esc(k.f_gmtopic||"")+'" style="margin-top:8px"'+(miss.includes("tp")?' class="miss"':"")+">":"")+
+    '<p class="small muted">'+esc(t('The lessons are the counselling pages. Choose the one you taught; "Another topic" is for anything else.'))+"</p></div>";}
 /* the topic as shown in a table: the page's title in the language in use, or the typed text */
 const gmTopic=g=>g.cp&&g.cp!==GMOTHER&&cpGet(g.cp)?pT1(cpGet(g.cp).title):g.topic||"";
 const gmMine=(kind,by)=>GM().filter(g=>g.kind===kind&&g.by===by).sort((a,b)=>a.date<b.date?1:-1);
@@ -25,32 +25,32 @@ const gmHH=cgv=>S.hh.filter(h=>h.chvId===cgv&&conGrp(h)&&(h.wh?!!(h.cs&&h.cs.m):
 const gmWho=h=>{const P=people([h]),n=P.W.filter(w=>w.preg&&active(w)).map(w=>w.name).concat(P.C.filter(c=>active(c)&&ageD(c)<730).map(c=>c.name+" ("+ageTxt(c)+")"));return h.head+(n.length?": "+n.join(", "):"");};
 function gmNote(){const s=S.sess,m=gmMonth(TODAY);if(!s||(s.role!=="chw"&&s.role!=="chv"))return "";
   if(s.role==="chv"){if(!gmHH(s.id).length||gmMine("ng",s.id).some(g=>gmMonth(g.date)===m))return "";
-    return '<div class="note warn">This month\'s group session is not recorded yet. <button class="link" data-go="meet">Group session</button></div>';}
+    return '<div class="note warn">'+esc(t("This month's group session is not recorded yet."))+' <button class="link" data-go="meet">'+esc(t("Group session"))+"</button></div>";}
   const n=gmMine("cg",s.id).filter(g=>gmMonth(g.date)===m).length;if(!gmVols(s.id).length||n>=GMEXP||+TODAY.slice(8)<15&&n>=1)return "";
-  return '<div class="note warn">Care Group meetings recorded this month: '+n+" of "+GMEXP+'. <button class="link" data-go="meet">Meetings</button></div>';}
+  return '<div class="note warn">'+esc(tf("Care Group meetings recorded this month: {0} of {1}",n,GMEXP))+'. <button class="link" data-go="meet">'+esc(t("Meetings"))+"</button></div>";}
 function gmForm(kind){const F=UI.f,s=S.sess,list=kind==="cg"?gmVols(s.id).map(v=>[v.id,v.name]):gmHH(s.id).map(h=>[h.id,gmWho(h)]),k=F.keep||{};
-  return '<div class="row"><button data-gm="cancel">‹ '+esc(t("Back"))+"</button></div><h1>"+(kind==="cg"?"Record a Care Group meeting":"Record a group session")+'</h1><div class="card">'+
-    '<div class="q"><label class="t" for="f_gmdate">Date</label><input id="f_gmdate" type="date" max="'+TODAY+'" value="'+esc(k.f_gmdate||TODAY)+'"></div>'+
+  return '<div class="row"><button data-gm="cancel">‹ '+esc(t("Back"))+"</button></div><h1>"+esc(t(kind==="cg"?"Record a Care Group meeting":"Record a group session"))+'</h1><div class="card">'+
+    '<div class="q"><label class="t" for="f_gmdate">'+esc(t("Date"))+'</label><input id="f_gmdate" type="date" max="'+TODAY+'" value="'+esc(k.f_gmdate||TODAY)+'"></div>'+
     gmTopicQ(kind,k)+
-    '<div class="q"><label class="t">'+(kind==="cg"?"Which volunteers were present?":"Which households came? Touch each one.")+'</label><p class="small muted">'+F.att.length+" of "+list.length+' ticked</p><div style="display:flex;flex-direction:column;gap:6px">'+
+    '<div class="q"><label class="t">'+esc(t(kind==="cg"?"Which volunteers were present?":"Which households came? Touch each one."))+'</label><p class="small muted">'+esc(tf("{0} of {1} ticked",F.att.length,list.length))+'</p><div style="display:flex;flex-direction:column;gap:6px">'+
     list.map(x=>'<button data-gm="t" data-id="'+x[0]+'" class="'+(F.att.includes(x[0])?"on":"")+'" style="text-align:left">'+(F.att.includes(x[0])?"✓ ":"")+esc(x[1])+"</button>").join("")+"</div></div>"+
-    (F.err?'<div class="note bad">'+esc(F.err)+"</div>":"")+'<div class="row"><button class="pri" data-gm="save">'+(kind==="cg"?"Save the meeting":"Save the group session")+"</button></div></div>";}
+    (F.err?'<div class="note bad">'+esc(t(F.err))+"</div>":"")+'<div class="row"><button class="pri" data-gm="save">'+esc(t(kind==="cg"?"Save the meeting":"Save the group session"))+"</button></div></div>";}
 function vMeet(){const s=S.sess,F=UI.f||{},m=gmMonth(TODAY);if(s.role!=="chw"&&s.role!=="chv")return "";
   if(F.form)return gmForm(s.role==="chw"?"cg":"ng");
   const pc=(n,d)=>d?Math.round(100*n/d)+"%":"–",from=addD(TODAY,-182);
   if(s.role==="chv"){const L=gmMine("ng",s.id),hh=gmHH(s.id),done=L.some(g=>gmMonth(g.date)===m);
-    return "<h1>Group session</h1><p class='muted'>Each month you hold one group session with the women of your households and visit each household once at home. Record the session here, with the households that came.</p>"+
-      '<div class="card"><p><span class="chip '+(done?"good":"warn")+'">'+(done?"This month's session is recorded":"This month's session is not recorded yet")+'</span></p><div class="row"><button class="pri" data-gm="new">Record a group session</button></div></div>'+
-      '<div class="card"><h3>Sessions recorded</h3>'+(L.length?'<div class="tblwrap"><table><tr><th>Date</th><th>Topic</th><th class="n">Households that came</th></tr>'+L.slice(0,12).map(g=>"<tr><td>"+esc(g.date)+"</td><td>"+esc(gmTopic(g))+'</td><td class="n">'+g.att.length+" of "+g.n+"</td></tr>").join("")+"</table></div>":'<p class="muted">None yet.</p>')+
-      '<p class="small muted">You have '+hh.length+" household"+(hh.length===1?"":"s")+" with a pregnant woman or a child under 24 months.</p></div>";}
+    return "<h1>"+esc(t("Group session"))+"</h1><p class='muted'>"+esc(t("Each month you hold one group session with the women of your households and visit each household once at home. Record the session here, with the households that came."))+"</p>"+
+      '<div class="card"><p><span class="chip '+(done?"good":"warn")+'">'+esc(t(done?"This month's session is recorded":"This month's session is not recorded yet"))+'</span></p><div class="row"><button class="pri" data-gm="new">'+esc(t("Record a group session"))+"</button></div></div>"+
+      '<div class="card"><h3>'+esc(t("Sessions recorded"))+"</h3>"+(L.length?'<div class="tblwrap"><table><tr><th>'+esc(t("Date"))+"</th><th>"+esc(t("Topic"))+'</th><th class="n">'+esc(t("Households that came"))+"</th></tr>"+L.slice(0,12).map(g=>"<tr><td>"+esc(g.date)+"</td><td>"+esc(gmTopic(g))+'</td><td class="n">'+g.att.length+" of "+g.n+"</td></tr>").join("")+"</table></div>":'<p class="muted">'+esc(t("None yet."))+"</p>")+
+      '<p class="small muted">'+esc(tf("Households of yours with a pregnant woman or a child under 24 months: {0}.",hh.length))+"</p></div>";}
   const V=gmVols(s.id),L=gmMine("cg",s.id),n=L.filter(g=>gmMonth(g.date)===m).length,L6=L.filter(g=>g.date>=from);
   const rows=V.map(v=>{const ss=gmMine("ng",v.id),cur=ss.find(g=>gmMonth(g.date)===m),s6=ss.filter(g=>g.date>=from),inv=L6.filter(g=>g.n&&(g.inv||[]).length?g.inv.includes(v.id):true);
-    return [v.name,inv.filter(g=>g.att.includes(v.id)).length+" of "+inv.length,cur?cur.date+" ("+cur.att.length+" of "+cur.n+" households)":"Not recorded",new Set(s6.map(g=>gmMonth(g.date))).size+" of 6",s6.length?pc(s6.reduce((a,g)=>a+g.att.length,0),s6.reduce((a,g)=>a+g.n,0)):"–"];});
-  return "<h1>Meetings</h1><p class='muted'>Record each Care Group meeting with the volunteers who were present ("+GMEXP+" are expected each month). The table also shows the group session each volunteer holds every month with the women of her households.</p>"+
-    '<div class="card"><p><span class="chip '+(n>=GMEXP?"good":"warn")+'">Care Group meetings recorded this month: '+n+" of "+GMEXP+'</span></p><div class="row"><button class="pri" data-gm="new">Record a Care Group meeting</button></div></div>'+
-    '<div class="card"><h3>My volunteers</h3><div class="tblwrap"><table><tr><th>Volunteer</th><th class="n">Care Group meetings attended, last 6 months</th><th>Group session this month</th><th class="n">Months with a session, last 6</th><th class="n">Households attending</th></tr>'+
+    return [v.name,inv.filter(g=>g.att.includes(v.id)).length+" of "+inv.length,cur?cur.date+" ("+cur.att.length+" of "+cur.n+" "+t("households")+")":t("Not recorded"),new Set(s6.map(g=>gmMonth(g.date))).size+" of 6",s6.length?pc(s6.reduce((a,g)=>a+g.att.length,0),s6.reduce((a,g)=>a+g.n,0)):"–"];});
+  return "<h1>"+esc(t("Meetings"))+"</h1><p class='muted'>"+esc(tf("Record each Care Group meeting with the volunteers who were present ({0} are expected each month). The table also shows the group session each volunteer holds every month with the women of her households.",GMEXP))+"</p>"+
+    '<div class="card"><p><span class="chip '+(n>=GMEXP?"good":"warn")+'">'+esc(tf("Care Group meetings recorded this month: {0} of {1}",n,GMEXP))+'</span></p><div class="row"><button class="pri" data-gm="new">'+esc(t("Record a Care Group meeting"))+"</button></div></div>"+
+    '<div class="card"><h3>'+esc(t("My volunteers"))+'</h3><div class="tblwrap"><table><tr><th>'+esc(t("Volunteer"))+'</th><th class="n">'+esc(t("Care Group meetings attended, last 6 months"))+"</th><th>"+esc(t("Group session this month"))+'</th><th class="n">'+esc(t("Months with a session, last 6"))+'</th><th class="n">'+esc(t("Households attending"))+"</th></tr>"+
       rows.map(r=>"<tr><td>"+esc(r[0])+'</td><td class="n">'+esc(r[1])+"</td><td>"+esc(r[2])+'</td><td class="n">'+esc(r[3])+'</td><td class="n">'+esc(r[4])+"</td></tr>").join("")+"</table></div></div>"+
-    '<div class="card"><h3>Care Group meetings recorded</h3>'+(L.length?'<div class="tblwrap"><table><tr><th>Date</th><th>Topic</th><th class="n">Volunteers present</th></tr>'+L.slice(0,12).map(g=>"<tr><td>"+esc(g.date)+"</td><td>"+esc(gmTopic(g))+'</td><td class="n">'+g.att.length+" of "+g.n+"</td></tr>").join("")+"</table></div>":'<p class="muted">None yet.</p>')+"</div>";}
+    '<div class="card"><h3>'+esc(t("Care Group meetings recorded"))+"</h3>"+(L.length?'<div class="tblwrap"><table><tr><th>'+esc(t("Date"))+"</th><th>"+esc(t("Topic"))+'</th><th class="n">'+esc(t("Volunteers present"))+"</th></tr>"+L.slice(0,12).map(g=>"<tr><td>"+esc(g.date)+"</td><td>"+esc(gmTopic(g))+'</td><td class="n">'+g.att.length+" of "+g.n+"</td></tr>").join("")+"</table></div>":'<p class="muted">'+esc(t("None yet."))+"</p>")+"</div>";}
 document.addEventListener("change",e=>{if(e.target.id==="f_gmcp"&&UI.view==="meet"&&UI.f&&UI.f.form){UI.f.miss=[];UI.f.err="";keep();}});   // shows or hides the box for another topic
 document.addEventListener("click",e=>{const b=e.target.closest("[data-gm]");if(!b||!S.sess||(S.sess.role!=="chw"&&S.sess.role!=="chv")||UI.view!=="meet")return;
   const A=b.dataset.gm,F=UI.f||{},kind=S.sess.role==="chw"?"cg":"ng";

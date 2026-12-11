@@ -11,7 +11,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Table, TableStyle, 
 SRC = sys.argv[1] if len(sys.argv) > 1 else "shots"
 OUT = sys.argv[2] if len(sys.argv) > 2 else "CBIO_MCH_Register_User_Manual.pdf"
 HERE = os.path.dirname(os.path.abspath(__file__)); JPG = os.path.join(HERE, "shots"); os.makedirs(JPG, exist_ok=True)
-VER, DATE = "0.51", "10 December 2026"
+VER, DATE = "0.55", "11 December 2026"
 URL = "https://tdavismph.github.io/CBIO-MCH-Register/"
 INK, MUTED, LINE, BAND, ACC = colors.HexColor("#16302b"), colors.HexColor("#5b6b68"), colors.HexColor("#c9d3d1"), colors.HexColor("#e6eeec"), colors.HexColor("#1f66a8")
 st = lambda n, **k: ParagraphStyle(n, fontName=k.pop("font", "Helvetica"), textColor=k.pop("color", INK), **k)
@@ -185,7 +185,7 @@ A(fig("The phone and message questions, after the answer Yes before the first ho
 A(Paragraph("The household's record has a card <b>Phone and messages</b>, showing the answers, with <b>Change</b> (or <b>Ask now</b>). Use it when she gives a new number, has no phone any more, or wants the messages to stop. "
             "She may stop them at any time. A household that declined or stopped visits keeps no number on a volunteer's or a CHW's tablet.", P))
 A(Paragraph("3.5 The Contact page: texts and calls", H2))
-A(Paragraph("The <b>Contact</b> tab lets a Care Group Volunteer, a CHW, a Supervisor or facility staff text or call a family, with the words ready. Nothing on it is required, and nothing on the Due list prompts anyone to use it. "
+A(Paragraph("The <b>Contact</b> tab lets a Care Group Volunteer, a CHW, a Supervisor or facility staff text or call a family, with the words ready. Nothing on it is required. A Due list card whose usual next step is a reminder has the button <b>Text or call</b>, which opens this page for that person with the option already chosen (sections 4.1 and 5.1). "
             "The CHW uses it routinely; a Supervisor or facility staff use it now and then, for example when the CHW is sick or on leave, or when there is urgent news such as a test result. "
             "The Register sends nothing itself: <b>Send</b> opens the tablet's messages app with the number and the text filled in, and <b>Call now</b> opens its phone app.", P))
 A(steps("Open <b>Contact</b>. Type part of the name of the mother, the child, the head of household or the village, and tap the person.",
@@ -197,6 +197,7 @@ A(steps("Open <b>Contact</b>. Type part of the name of the mother, the child, th
 A(table(["Option", "Offered when"], [
     ["Remind about referral; Ask if referral made", "The woman or child has an open referral."],
     ["Remind about antenatal care", "She is pregnant and has had fewer antenatal visits than expected by now."],
+    ["Remind about the tetanus vaccine", "She is 28 weeks pregnant or more, with fewer than 2 tetanus doses recorded."],
     ["Birth plan: give birth at the facility", "Her expected date of delivery is within 4 weeks."],
     ["Ask whether the baby has been born", "More than a week past the expected date, with no birth recorded."],
     ["Check on the newborn", "The baby is under 28 days old."],
@@ -205,6 +206,8 @@ A(table(["Option", "Offered when"], [
     ["Ask about missed group session", "She was not at her volunteer's latest group session."],
     ["Ask her to come to the health facility", "Always (CHW, Supervisor, facility staff). Do not give a test result by text."],
     ["Other", "Always."]], [W * .40, W * .60]))
+A(Paragraph("The message is written in the language recorded for the family (Kiswahili is a draft), with <b>Show in English</b> beside it, and a warning where a language has no translation yet. When a family has declined messages, <b>Text</b> is greyed out and cannot be used; Call remains. "
+            "With Kiswahili chosen as the tablet's language, the options, the call scripts and the phone questions on this page are in Kiswahili (a draft, not yet reviewed).", P))
 A(Spacer(1, 4))
 A(fig("The Contact page for a woman with an open referral: the options offered (left), and the text asking whether the referral was made (right).", ("contact_opts", None), ("contact_ref", None)))
 A(Paragraph("A text is offered only when the family agreed to receive messages; otherwise only <b>Call</b> is offered. A household that asked for visits to stop is contacted only about an open referral or urgent news.", P))
@@ -221,10 +224,12 @@ A(Paragraph("A volunteer has nine tabs: <b>Due list</b>, <b>Register</b>, <b>Ref
 A(Paragraph("4.1 See who to visit", H2))
 A(Paragraph("The <b>Due list</b> opens first. Each card is one woman or child. The coloured labels say why she or he is on the list. Red cards are urgent (for example an open referral or a baby in the first week of life), "
             "amber cards need attention (for example a vaccine that is overdue), and green cards are visits that are due now. The counts at the top right give the number of each. A line above the list reminds the volunteer when this month's group session is not yet recorded.", P))
+A(Paragraph("Each card has <b>one blue button: the usual next step</b> for that card. It is <b>Start visit</b> when a home visit is due. For a reminder (a vaccine that is overdue, antenatal care behind schedule, the tetanus vaccine, no birth plan, or a baby not yet recorded as born) it is <b>Text or call</b>, which opens the Contact page with the message ready in the mother's language (section 3.5). A family with no phone number shows <b>See record</b>, with a note to remind her at the next visit. "
+            "After a text or call the reminder leaves the list for 14 days, so a family receives no more than two reminders a month. <b>Tap the person's name</b> on a card to open her or his record.", P))
 A(fig("A volunteer's Due list.", ("cgv_due", (0, 760)), w=112 * mm))
 A(Paragraph("4.2 Make a home visit", H2))
 A(steps("Tap <b>Start visit</b> on the card. At the first visit to a household the Register asks for permission first (section 3.2). The form then shows the questions for the stage the woman or child is in, with the number of items and the expected time.",
-        "Answer each question by tapping <b>Yes</b> or <b>No</b>, tapping the choices that apply, or typing a number. Questions start unanswered, and each Yes/No question and each list needs an answer before the visit can be saved. Where a list offers several choices (danger signs, vaccines on the card), tap every choice that applies, or <b>None of the above</b>.",
+        "Answer each question by tapping <b>Yes</b> or <b>No</b>, tapping the choices that apply, or setting a number. A number box has a <b>minus</b> and a <b>plus</b> button. For a small count (antenatal contacts, tetanus doses, food groups) tap <b>+</b> until the box shows the number: the first tap gives 0, and minus at the lowest value empties the box. A measurement (arm measurement, blood pressure, weight, temperature) can also be typed. A number that is not possible is removed and the allowed range is shown. Questions start unanswered, and each Yes/No question and each list needs an answer before the visit can be saved. Where a list offers several choices (danger signs, vaccines on the card), tap every choice that applies, or <b>None of the above</b>. When every vaccine due by the child's age is already recorded, the form says so and there is nothing to tick.",
         "Some questions appear only when they apply. At a pregnancy visit with at least one antenatal contact, the form asks once for the <b>month of pregnancy at the first contact</b> (from the card), and asks whether her <b>husband or partner</b> went with her to at least one contact. From 9 months the child visit asks whether the father or the mother's partner went to a <b>vaccination visit</b>. When pentavalent 1 or 3 is ticked for a child aged 12 months or more, record from the card whether it was given <b>before the first birthday</b>. When the child was ill in the last 2 weeks, the form asks whether <b>advice or treatment was sought</b> for each illness, and for diarrhoea whether the CHW or a volunteer counselled the family on ORS and zinc.",
         "If you want the CHW to see this household for any reason, tap <b>Ask for CHW support</b>.",
         "Tap <b>Save</b>. The Register then offers the counselling pages that fit this visit (section 6)."))
@@ -240,7 +245,7 @@ A(Paragraph("4.5 Follow up a referral", H2))
 A(Paragraph("On the <b>Referrals</b> tab, <b>Follow up</b> adds an entry to an open referral: what has happened, every reason the family gives for not going, and what was agreed with the family. The entries are kept as a history. Only the CHW or the Supervisor closes a referral.", P))
 A(Paragraph("4.6 Add a household, a pregnancy or a baby", H2))
 A(steps("Open <b>Register</b>. It lists your households with the mother and child in each.",
-        "To add a newly pregnant woman or a child to a household that is already listed, tap <b>+ Pregnant</b> or <b>+ Child</b> on that household.",
+        "To add a newly pregnant woman or a child to a household that is already listed, tap <b>+ Pregnant</b> or <b>+ Child</b> on that household. Save names what is missing: the name, the expected date of delivery (within the next 10 months, or not more than 6 weeks ago), or for a child the sex and a date of birth in the last 24 months.",
         "To add a new household, tap <b>Census: new household</b>, record the location of the house and fill in the form (section 7.2). A household added inside your own Neighbor Group waits for your CHW to confirm it."))
 A(Paragraph("To report a death, open the woman or child from the Register, tap <b>Record death</b>, and enter the date and place. The CHW is then asked to visit the family for the verbal autopsy. "
             "Routine visits end when a child reaches 24 months; for a child aged 24 to 59 months who needs attention, tap <b>Ask the CHW to visit this child</b> on the child's page.", P))
@@ -265,7 +270,7 @@ A(Spacer(1, 8))
 
 A(Paragraph("4.9 A child who is ill today, and a sick brother or sister", H2))
 A(Paragraph("Every child visit asks <b>Is the child ill today?</b>: diarrhoea, cough or difficult breathing, or fever. In this programme volunteers and CHWs do not treat: they assess, refer and counsel.", P))
-A(bullets("<b>Cough or difficult breathing.</b> Count the child's breaths for one full minute while the child is calm: tap <b>Count breaths</b> and tap the large button once for each breath, or type the number. The Register shows the result against the cut-off for the child's age: 60 or more a minute under 2 months, 50 or more from 2 to 11 months, 40 or more from 12 to 59 months. Fast breathing is a danger sign: the visit saves at once with an urgent referral.",
+A(bullets("<b>Cough or difficult breathing.</b> Count the child's breaths for one full minute while the child is calm: tap <b>Count breaths</b> and tap the large button once for each breath, or type the number. A stopwatch on the right of the button shows the time gone in the minute, and the seconds left are counted below it. A count under 10 or over 120 is not kept: count again. The Register shows the result against the cut-off for the child's age: 60 or more a minute under 2 months, 50 or more from 2 to 11 months, 40 or more from 12 to 59 months. Fast breathing is a danger sign: the visit saves at once with an urgent referral.",
           "<b>Diarrhoea.</b> Counsel ORS after each loose stool, more breast milk and fluids, and continued feeding. The Register adds a referral to the health facility for zinc.",
           "<b>Fever.</b> In a malaria area the Register adds a referral for a malaria test the same day. Elsewhere, counsel fluids and light clothing, and going to the facility if the fever lasts more than 2 days or a danger sign appears.",
           "A yellow box on the form gives this advice, and the counselling pages for the illness follow the visit. A volunteer also tells her CHW about the child the same day."))
@@ -281,6 +286,18 @@ A(Paragraph("The CHW has ten tabs: <b>Due list</b>, <b>Register</b>, <b>Referral
 A(Paragraph("5.1 The Due list", H2))
 A(Paragraph("The CHW's Due list contains her 10 scheduled visits, every open referral and request for support from her volunteers, follow-up visits after a referral, and any death that still needs a verbal autopsy. "
             "Below these come <b>Priority supervision visits</b> (which volunteer to observe next, section 8) and other home visits due. A line above the list reminds the CHW while the month's Care Group meetings are not yet recorded.", P))
+A(Paragraph("As for the volunteer, each card has one blue button, the usual next step. A child with no vaccine yet comes first, then a scheduled visit, then the other flags:", P))
+A(KeepTogether([table(["On the card", "The button", "What it opens"], [
+    ["A scheduled visit is due", "Start visit: (the visit's name)", "The visit form (section 5.2)"],
+    ["Child with no vaccine yet", "Visit: find out why no vaccines yet", "The vaccines on the card, the reason (card lost, never taken, the family is opposed, too far, time or cost, the child was ill, another reason), what was agreed, and advice for that reason"],
+    ["Referral not yet completed", "Follow up the referral", "The follow-up entry (section 5.4)"],
+    ["Follow-up date given by the facility", "Follow-up visit after referral", "Danger signs, whether she or he is better, the same or worse (worse is a danger sign), and whether the treatment is being taken"],
+    ["The volunteer asked for support", "Follow-up visit: the volunteer asked", "The general follow-up visit"],
+    ["High blood pressure", "Follow-up visit: recheck blood pressure", "Danger signs, blood pressure, and whether she went to the facility"],
+    ["Small baby", "Follow-up visit: small baby", "Danger signs, weight, warmth and breastfeeding"],
+    ["Low arm measurement (MUAC)", "Follow-up visit: arm measurement", "Danger signs, MUAC and food groups"],
+    ["Vaccine overdue, antenatal care, tetanus, birth plan, baby not recorded as born", "Text or call", "The Contact page with the message ready (section 3.5)"]], [50 * mm, 50 * mm, 65 * mm])]))
+A(Paragraph("A flag leaves the list for a time once its step is done: 7 days after a blood pressure follow-up, 30 days after a visit to a child with no vaccine, 14 days after an arm measurement follow-up, 4 days after a visit to a small baby, and 14 days after a text or call. Tap the person's name on a card to open the record.", P))
 A(fig("A CHW's Due list.", ("chw_due", (0, 760)), w=112 * mm))
 A(Paragraph("5.2 Make a scheduled visit", H2))
 A(steps("Tap <b>Start visit</b>. The CHW's form includes measurements at some visits: weight, temperature and breathing rate for a newborn or a sick child, and blood pressure for a woman.",
@@ -289,13 +306,15 @@ A(Paragraph("<b>Start visit</b> appears when a scheduled visit falls due. At oth
 A(fig("The CHW's form for a newborn visit.", ("chw_visit", (225, 1420)), w=100 * mm, maxh=125 * mm))
 A(Paragraph("5.3 Record a birth", H2))
 A(steps("Open the pregnant woman from the <b>Register</b> or the <b>Due list</b> and tap <b>Record birth</b>.",
-        "Enter the date, the outcome, the place, whether a skilled attendant was present, the baby's name and sex, the birth weight if known, and the questions on care at birth.",
+        "Enter the date, the outcome, the place, whether a skilled attendant was present, the baby's name and sex, the birth weight if known, and the questions on care at birth. Every question except the name and the birth weight needs an answer: Save lists any that are not yet answered.",
         "Tap <b>Save</b>. The baby is added to the Register and the newborn visits (day 1-2, day 3, day 7) appear on the Due list at once."))
 A(fig("A pregnant woman's page (left) and the birth record (right).", ("person_preg", (270, 760)), ("birth", (270, 1100)), maxh=105 * mm))
 A(Paragraph("5.4 Manage referrals", H2))
+A(Paragraph("A danger sign at a visit makes a referral by itself. To refer at another time, open the person's record and tap <b>Refer to health facility</b>: tick every reason (the danger signs for that person, or <b>Another reason</b>, which you write) and tap <b>Save the referral</b>. Cancel makes no referral. A person who already has an open referral is not referred a second time.", P))
+A(fig("Referring from a person's record: the reason is asked first.", ("refer", None), w=105 * mm, maxh=95 * mm))
 A(steps("Open <b>Referrals</b>. Each referral shows its reason, its status and its history.",
-        "Tap <b>Follow up</b> to record what has happened, the family's reasons for not going and what was agreed. Tap <b>Confirm arrival at facility</b> when you know the family reached the facility.",
-        "When the family returns, tap <b>Record counter-referral</b> and enter the diagnosis, the treatment and instructions, and the date for a follow-up home visit. The follow-up then appears on your Due list on that date.",
+        "Tap <b>Follow up</b> to record what has happened, the family's reasons for not going and what was agreed. Tap <b>Confirm arrival at facility</b> when you know the family reached the facility. If that was tapped by mistake, tap <b>Undo: not arrived yet</b> on the same card.",
+        "When the family returns, tap <b>Record counter-referral</b> and enter the diagnosis, the treatment and instructions (both are needed), and the date for a follow-up home visit. The follow-up then appears on your Due list on that date.",
         "A referral that will not be completed is closed as <b>Declined</b> (the family has decided not to go) or <b>Seen elsewhere</b> (the family reports care at another facility). A new danger sign always creates a new referral."))
 A(fig("The CHW's Referrals tab.", ("chw_refs", (225, 1010)), w=105 * mm, maxh=110 * mm))
 A(Paragraph("5.5 Record a death and carry out the verbal autopsy", H2))
@@ -315,6 +334,13 @@ A(Paragraph("<b>My results</b> shows the percentage of scheduled visits made on 
             "These figures combine the CHW's visits and her volunteers' visits. "
             "Below them, <b>Where my volunteers' visits were recorded</b> shows, for the last 90 days, how many of each volunteer's visits were saved at the home and how many elsewhere, with a list of households for spot checks (section 8.2).", P))
 A(fig("The CHW's results page (upper part).", ("chw_dash", (270, 1560)), w=100 * mm, maxh=125 * mm))
+A(Spacer(1, 8))
+
+A(Paragraph("5.8 A person's record: RHV and History", H2))
+A(Paragraph("A person's record opens from the Register, from the name on a Due list card, or (for facility staff) from the Patients page. Below the vaccines it has two tables.", P))
+A(bullets("<b>RHV</b> (Routine Home Visits; tap the <b>i</b> for the explanation) lists the CHW's scheduled visits with the due date and the status in words: <b>Done</b> with the date, <b>Missed</b> (the time for the visit passed and none was recorded), <b>Overdue</b> (the due date has passed and the visit can still be made), <b>Due now</b>, or <b>Not yet due</b>. A volunteer sees her own monthly visits.",
+          "<b>History</b> lists every home visit by the volunteer and the CHW, newest first, with who made it and what was found: danger signs, illness that day, a low arm measurement, blood pressure, why a child has had no vaccine and what was agreed, progress after a referral, and a request for CHW support. Each referral is in the same list, with its status and diagnosis. Volunteers do not see History."))
+A(fig("A child's record: the RHV table and the upper part of the History.", ("record", (0, 760)), w=118 * mm, maxh=100 * mm))
 A(Spacer(1, 8))
 
 # ------------------------------------------------------------------ 6
@@ -359,7 +385,7 @@ A(Paragraph("When the Administrator turns the KPC survey on, the census pairs in
             "KPC interviews are recorded by census pairs only. CHWs and volunteers never receive them, so that the survey stays independent of the workers whose results it checks. A household that answered Census only or No is not drawn.", P))
 A(Paragraph("Since build 0.48 the interview also asks the month of the first antenatal contact, whether the husband or partner went to antenatal care and to a vaccination visit, whether pentavalent 1 and 3 were given before the first birthday (from the card), and, for diarrhoea and fever, whether advice or treatment was sought and who counselled the family. Fever is asked in every area.", P))
 A(Paragraph("7.4 The map", H2))
-A(Paragraph("Every worker has a map of the households in her scope, drawn on buildings, roads and landmarks. Tap a square to see whose house it is and how to find it. Drag to move the map; pinch, or use + and -, to zoom. "
+A(Paragraph("Every worker has a map of the households in her scope, drawn on buildings, roads and landmarks. Tap a square to see whose house it is and how to find it. Drag to move the map; pinch, or use + and -, to zoom. <b>Map</b> on a household's card in the Register opens the map on that house, with <b>Back to the list</b> to return to the same place in the Register. "
             "The red line is the boundary of the project area; each coloured boundary is one Care Group area, and the dashed outlines inside it are its Neighbor Groups.", P))
 A(fig("A CHW's Household map.", ("chw_map", (270, 1290)), w=112 * mm, maxh=115 * mm))
 A(Paragraph("<b>Add a landmark</b> records the place where the worker is standing, with a name and a kind (clinic, school, church, mosque, market, water point, meeting site or other). "
@@ -404,8 +430,11 @@ A(Paragraph("<b>Households for a spot check</b> lists the visits that most need 
             "<b>Use the list for spot checks, not as proof.</b> A tablet's location can be wrong, and a mother is sometimes met at the market or the facility. The record also has limits in the other direction: "
             "a location can be falsified on some tablets, and a worker at the house can still invent answers. The KPC survey (section 7.3) is the independent check on what the home-visit records say.", P))
 A(Paragraph("8.3 Health facility staff", H2))
-A(Paragraph("Facility staff have five tabs: <b>Referrals</b>, <b>Contact</b>, <b>Census map</b>, <b>Reports</b> and <b>Settings</b>. When a referred woman or child arrives, tap <b>Confirm arrival at facility</b>. "
-            "After the consultation, tap <b>Record counter-referral</b> and enter the diagnosis, the treatment and instructions, and the date for the follow-up home visit, which then appears on the CHW's Due list. Facility staff cannot change other records.", P))
+A(Paragraph("Facility staff have six tabs: <b>Referrals</b>, <b>Patients</b>, <b>Contact</b>, <b>Census map</b>, <b>Reports</b> and <b>Settings</b>. When a referred woman or child arrives, tap <b>Confirm arrival at facility</b> (<b>Undo: not arrived yet</b> takes back a wrong tap). "
+            "After the consultation, tap <b>Record counter-referral</b> and enter the diagnosis, the treatment and instructions (both are needed), and the date for the follow-up home visit, which then appears on the CHW's Due list.", P))
+A(Paragraph("<b>Patients</b> lists the pregnant women and the children under five in the area, those with an open referral first, with the village, the head of household, the volunteer and the CHW, and the date of the last home visit. Search by name, village, the name of the volunteer or CHW, or a phone number; the buttons above the list show only pregnant women, children under 24 months, or open referrals. "
+            "Tap a name to open the record (section 5.8): the vaccines, the routine home visits and the History of what the volunteer and the CHW found. Facility staff read the record but do not change it, except the family's phone number and answer about messages (<b>Change</b> on the phone card).", P))
+A(fig("The facility's Patients page.", ("fac_pts", (225, 1000)), w=112 * mm, maxh=95 * mm))
 A(fig("The facility's Referrals tab (left) and the counter-referral form (right).", ("fac_refs", (225, 900)), ("counter", (270, 720)), maxh=95 * mm))
 A(Spacer(1, 8))
 
@@ -502,6 +531,9 @@ A(table(["Problem", "What to do"], [
     ["Sign-in fails with a wrong name or PIN.", "Check the sign-in name (it is not the worker's full name) and the PIN. After 5 wrong attempts the account is locked for 15 minutes. The Administrator can set a new PIN under Workers."],
     ["A worker cannot sign in on a new tablet.", "The first sign-in on each tablet needs a connection."],
     ["A visit form will not save.", "A question has no answer. Its title turns red. Answer it, or tap None of the above in a list. If a danger sign is present, tap it: the other questions are then put aside."],
+    ["A button looks faded, with a dashed border, and does nothing.", "It is switched off because it cannot be used now: for example Text for a family that declined messages. The note beside it says why."],
+    ["A number disappears from a box and a range is shown.", "The number was not possible for that question (for example 132 for an arm measurement of 13.2 cm). Enter it again, or use the plus and minus buttons."],
+    ["Save does nothing but show a red line.", "The red line names what is missing or not yet answered. Complete it and tap Save again."],
     ["There is no Start visit button on a card.", "No scheduled visit is due yet, or the family has declined or stopped visits. Open the person and use Follow-up visit if a visit is needed now and the family agrees."],
     ["A household shows only a name and a notice that its records are not shown.", "The family declined or stopped visits (section 3.3). Do not visit, weigh or measure. Use Resume visits if the family asks to be visited again."],
     ["The counselling pages appear in English although Kiswahili is chosen.", "The Counselling pages set is switched Off for Kiswahili on the Translations tab, or a line has no translation yet."],

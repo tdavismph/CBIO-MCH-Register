@@ -31,8 +31,8 @@ function msgState(h){let m=null;for(const e of (h&&h.con)||[])if(e.k==="msg")m=e
 const phHas=h=>!!(h&&h.ph&&h.ph.st);
 /* may the project send this household a message now? A number, a Yes to messages, and still in contact (not declined, not stopped) */
 function msgOk(h){const m=msgState(h),s=h&&h.con?conState(h):null;return !!(h&&h.ph&&h.ph.n&&m&&m.a==="y"&&(!s||(s.contact&&!s.stop)));}
-const phTxt=h=>{if(!phHas(h))return "Not asked yet";const x=h.ph;return x.n?phShow(x.n)+" ("+(x.st==="sh"?"shared":"her own")+(x.pref?", prefers "+PHPREF[x.pref].toLowerCase():"")+(x.lang?", "+x.lang:"")+")":PHST[x.st];};
-const msgTxt=h=>{const m=msgState(h);return !m?"Not asked yet":m.a==="y"?"Agreed"+(m.hl==="g"?", general wording only":", may mention the pregnancy or the child's health"):"Declined";};
+const phTxt=h=>{if(!phHas(h))return t("Not asked yet");const x=h.ph;return x.n?phShow(x.n)+" ("+t(x.st==="sh"?"shared":"her own")+(x.pref?", "+t("prefers")+" "+t(PHPREF[x.pref]).toLowerCase():"")+(x.lang?", "+x.lang:"")+")":t(PHST[x.st]);};
+const msgTxt=h=>{const m=msgState(h);return !m?t("Not asked yet"):m.a==="y"?t(m.hl==="g"?"Agreed, general wording only":"Agreed, may mention the pregnancy or the child's health"):t("Declined");};
 /* what is missing in one set of answers: {phs, phn, msg, mh} */
 function phMiss(a){if(!a.phs)return true;if(a.phs==="own"||a.phs==="sh"){if(!phNorm(a.phn))return true;if(!ctOn())return false;if(!a.pref||!a.plang)return true;if(!a.msg)return true;if(a.msg==="y"&&!a.mh)return true;}return false;}
 /* the questions. tg names where the answers are kept: "a" for the census form (UI.f.a), "f" for the visit and edit forms (UI.f) */

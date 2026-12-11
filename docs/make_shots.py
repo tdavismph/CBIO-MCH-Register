@@ -9,7 +9,7 @@ PREG = "(()=>{const w=S.w.find(x=>x.preg&&active(x)&&by('hh',x.hhId).chvId==='s_
 CHILD = "(()=>{const c=S.c.find(x=>active(x)&&by('hh',x.hhId).chvId==='s_chv00'&&ageD(x)>200);go('person',{kind:'c',id:c.id});window.scrollTo(0,0)})()"
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch()
+        b = await p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"]) if os.path.exists("/usr/bin/google-chrome") else await p.chromium.launch()
         pg = await b.new_page(viewport={"width": 820, "height": 1100}, device_scale_factor=1.5)
         ev = pg.evaluate
         async def shot(name): await pg.wait_for_timeout(500); await pg.screenshot(path=os.path.join(OUT, name + ".png"), full_page=True)
@@ -41,7 +41,9 @@ async def main():
         await pg.screenshot(path=os.path.join(OUT, "loc_ask.png")); await ev("window.LOCSIM=0"); await go("due")
         # Community Health Worker
         await pg.goto(URL + "#demo"); await pg.wait_for_timeout(3500); await role("chw|s_chw0|ke"); await shot("chw_due")
-        await click("Start visit"); await shot("chw_visit")
+        await ev("(()=>{const b=document.querySelector('#app button[data-act=\"visit\"][data-slot=\"N1\"]')||document.querySelector('#app button[data-act=\"visit\"][data-slot^=\"N\"]')||document.querySelector('#app button[data-act=\"visit\"]');b.click()})()"); await pg.wait_for_timeout(400)
+        await ev("(()=>{if(UI.f&&UI.f.cvAsk){const o=document.querySelector('#app .seg button');if(o)o.click();}})()"); await pg.wait_for_timeout(300)
+        await ev("(()=>{const sv=[...document.querySelectorAll('#app button')].find(b=>/Continue to the visit/.test(b.textContent));if(sv)sv.click();})()"); await pg.wait_for_timeout(400); await ev("window.scrollTo(0,0)"); await shot("chw_visit")
         await go("meet"); await shot("chw_meet"); await click("Record a Care Group meeting"); await shot("chw_gm")
         await ev(PREG); await shot("person_preg"); await click("Record birth"); await shot("birth")
         await ev(CHILD); await shot("person_child"); await click("Record death"); await shot("death")
@@ -81,6 +83,13 @@ async def main():
         await ev("(()=>{const h=S.hh.find(x=>x.chvId==='s_chv00'&&S.c.some(c=>c.hhId===x.id&&active(c)&&ageD(c)<730));h.k59=[{name:'Brian',sex:'m',dob:addD(TODAY,-1100)}];const c=S.c.find(x=>x.hhId===h.id&&active(x)&&ageD(x)<730);put('v',{id:uid('v'),subj:c.id,kind:'c',hhId:h.id,slot:stageAt('c',c,TODAY),date:TODAY,by:S.sess.id,role:'chv',a:{o_sick:1}});VIX=null;go('person',{kind:'c',id:c.id});window.scrollTo(0,0)})()")
         await pg.wait_for_timeout(500); await pg.locator("#app .card", has_text="Children under five in this household").first.screenshot(path=os.path.join(OUT, "sib_card.png"))
         await go("pages", "{pg:'partner'}"); await pg.wait_for_timeout(600); await pg.locator("#app .card").first.screenshot(path=os.path.join(OUT, "page_partner.png"))
+        # build 0.55: a person's record (RHV and History), referring with a reason, and the facility's Patients page
+        await role("chw|s_chw0|ke"); await ev("(()=>{const c=S.c.find(x=>active(x)&&ageD(x)>90&&ageD(x)<200&&S.r.some(r=>r.subj===x.id)&&visitsOf(x.id).length>=3)||S.c.find(x=>active(x)&&S.r.some(r=>r.subj===x.id));go('person',{kind:'c',id:c.id})})()"); await pg.wait_for_timeout(500)
+        await ev("[...document.querySelectorAll('#app>*')].forEach(n=>{if(!n.querySelector||!(n.matches('.card')&&n.querySelector('h3')&&/RHV|History/.test(n.querySelector('h3').textContent)))n.style.display='none'})"); await pg.wait_for_timeout(300)
+        await pg.locator("#app").screenshot(path=os.path.join(OUT, "record.png"))
+        await ev("(()=>{const c=S.c.find(x=>active(x)&&ageD(x)>90&&ageD(x)<600&&!S.r.some(r=>r.subj===x.id&&r.st==='open')&&by('hh',x.hhId).chvId==='s_chv00');go('refer',{kind:'c',id:c.id,a:{rwhy:[4,6]}})})()"); await pg.wait_for_timeout(400)
+        await pg.locator("#app .card").first.screenshot(path=os.path.join(OUT, "refer.png"))
+        await role("fac|s_fac|ke"); await go("pts"); await shot("fac_pts")
         await role("admin||sl"); await go("admin"); await pg.wait_for_timeout(800)
         await pg.locator("#app .card", has_text="measured from deaths recorded").first.screenshot(path=os.path.join(OUT, "meas_card.png"))
         await pg.locator("#app .card", has_text="Cost for each life saved").first.screenshot(path=os.path.join(OUT, "cost_card.png"))

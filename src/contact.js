@@ -56,64 +56,64 @@ function ctWho(kind,p){if(kind==="w")return {m:p.name,child:null};const mo=by("w
 function ctOpts(kind,p){const h=by("hh",p.hhId),O=[],role=S.sess.role,kid=kind==="c"?p.name:null,ch=kid?ctFirst(kid):"",vis=conVis(h);
   const refs=grp("r","subj",p.id).filter(r=>r.st==="open");
   for(const r of refs){const why=r.reason.split("; ").map(t).join("; "),dd=diff(TODAY,r.date);
-    O.push({k:"rrem",r:r.id,label:"Remind about referral",note:"Referred "+r.date+" ("+dd+" day"+(dd===1?"":"s")+" ago): "+why,
+    O.push({k:"rrem",r:r.id,label:"Remind about referral",note:tf("Referred {0} ({1} days ago): {2}",r.date,dd,why),
       txt:{h:kid?"Please remember to take {ch} to the health facility, as we agreed. Tell the staff you were referred by the community health project. If something is stopping you, please call me.":"Please remember to go to the health facility, as we agreed. Tell the staff you were referred by the community health project. If something is stopping you, please call me.",
            g:"Please remember the visit we agreed on. If something is stopping you, please call me."},
-      call:["Greet her and say who you are.","Remind her that "+(kid?ch:"she")+" was referred to the health facility on "+r.date+" ("+why+").","Ask whether anything is stopping her: money, transport, someone to go with her, permission from the family.","Help her find a way, and agree on a day. If there is a danger sign now, tell her to go today."]});
-    O.push({k:"rask",r:r.id,ask:r.id,label:"Ask if referral made",note:"Referred "+r.date+". The answer is kept on the referral.",
+      call:["Greet her and say who you are.",tf("Remind her of the referral to the health facility on {0} ({1}).",r.date,why),"Ask whether anything is stopping her: money, transport, someone to go with her, permission from the family.","Help her find a way, and agree on a day. If there is a danger sign now, tell her to go today."]});
+    O.push({k:"rask",r:r.id,ask:r.id,label:"Ask if referral made",note:tf("Referred {0}. The answer is kept on the referral.",r.date),
       txt:{h:kid?"Did you manage to go to the health facility with {ch}? Please reply 1 if you went, 2 if not yet.":"Did you manage to go to the health facility? Please reply 1 if you went, 2 if not yet.",g:"Did you manage to make the visit we agreed on? Please reply 1 if yes, 2 if not yet."},
-      call:["Greet her and say who you are.","Ask: did you manage to go to the health facility"+(kid?" with "+ch:"")+"?","If yes: ask what the staff said, and whether there is medicine to give or a date to go back.","If not yet: ask what is stopping her, and agree on a day."]});}
+      call:["Greet her and say who you are.",t("Ask: did you manage to go to the health facility?"),"If yes: ask what the staff said, and whether there is medicine to give or a date to go back.","If not yet: ask what is stopping her, and agree on a day."]});}
   if(vis){
     if(kind==="w"&&p.preg&&active(p)){const ga=280-diff(p.edd,TODAY),exp=[84,140,182,210,238,252,266,280].filter(x=>x<=ga).length,anc=last(p.id,"p_anc")??p.anc??0,left=diff(p.edd,TODAY);
-      if(anc<exp-1||!anc)O.push({k:"anc",label:"Remind about antenatal care",note:"Antenatal visits recorded: "+anc+" of "+exp+" expected by now.",
+      if(anc<exp-1||!anc)O.push({k:"anc",label:"Remind about antenatal care",note:tf("Antenatal visits recorded: {0} of {1} expected by now.",anc,exp),
         txt:{h:"Please go for your next antenatal check-up at the health facility, and take your card. These check-ups protect you and your baby.",g:"Please remember your next visit to the health facility, and take your card."},
         call:["Greet her and ask how she is feeling.","Ask when she last went for an antenatal check-up, and when the next one is.","Encourage her to go this week, with her card. Ask what could make it hard, and help her plan."]});
-      if(ga>=196&&(last(p.id,"p_td")??0)<2)O.push({k:"td",label:"Remind about the tetanus vaccine",note:"Tetanus doses recorded: "+(last(p.id,"p_td")??0)+".",   // build 0.52
+      if(ga>=196&&(last(p.id,"p_td")??0)<2)O.push({k:"td",label:"Remind about the tetanus vaccine",note:tf("Tetanus doses recorded: {0}.",last(p.id,"p_td")??0),   // build 0.52
         txt:{h:"Please go to the health facility for your tetanus vaccine, and take your card. It protects you and your baby at the birth.",g:"Please remember your next visit to the health facility, and take your card."},
         call:["Greet her and ask how she is feeling.","Ask how many tetanus doses are on her card.","Encourage her to go this week for the next dose, with her card."]});
-      if(left<=28&&left>=-7)O.push({k:"birth",label:"Birth plan: give birth at the facility",note:"Expected date of delivery "+p.edd+".",
+      if(left<=28&&left>=-7)O.push({k:"birth",label:"Birth plan: give birth at the facility",note:t("Expected date of delivery")+" "+p.edd+".",
         txt:{h:"Your baby is due soon. Please plan to give birth at the health facility: arrange transport, money and someone to go with you. Call me if you need help.",g:"Please remember the plan we talked about for the coming weeks. Call me if you need help."},
         call:["Greet her and ask how she is feeling.","Ask: where will you give birth? How will you get there, day or night? Who will go with you? Is money set aside?","Remind her of the danger signs: bleeding, severe headache or blurred vision, fits, fever, the baby moving less. Any of these: go to the facility at once."]});
-      if(left<-7)O.push({k:"born",label:"Ask whether the baby has been born",note:"Past the expected date ("+p.edd+") and no birth recorded.",
+      if(left<-7)O.push({k:"born",label:"Ask whether the baby has been born",note:tf("Past the expected date ({0}) and no birth recorded.",p.edd),
         txt:{h:"Has your baby been born? Please call me or reply, so that I can visit you and the baby.",g:"Please call me or reply, so that I can visit you."},
         call:["Greet her and ask how she is.","Ask whether the baby has been born, and where. Record the birth in the Register after the call.","If the baby was born at home, arrange a visit within a day."]});}
     if(kind==="c"&&active(p)){const a=ageD(p),od=S.cfg.vax.filter(x=>a>x[1]+14&&!(p.vax||{})[x[0]]).map(x=>x[0]);
-      if(a<28)O.push({k:"nb",label:"Check on the newborn",note:ch+" is "+a+" day"+(a===1?"":"s")+" old.",
+      if(a<28)O.push({k:"nb",label:"Check on the newborn",note:tf("{0} is {1} days old.",ch,a),
         txt:{h:"How are you and {ch}? If the baby is not feeding well, has a fever or feels cold, breathes fast, or the cord is red or bleeding, go to the health facility at once and call me.",g:"How are you both? Please call me if you need anything."},
         call:["Greet her and ask how she and the baby are.","Ask about each danger sign: not feeding well, fever or feeling cold, fast or difficult breathing, fits, a red or bleeding cord, yellow skin in the first day or on the palms and soles.","Ask whether the baby has only breast milk. Any danger sign: tell her to go to the facility now, and record a referral."]});
-      if(od.length&&a<730)O.push({k:"vax",label:"Remind about vaccination",note:"Overdue: "+od.slice(0,5).join(", ")+".",
+      if(od.length&&a<730)O.push({k:"vax",label:"Remind about vaccination",note:t("Overdue")+": "+od.slice(0,5).join(", ")+".",
         v:{vax:od.slice(0,3).join(", ")},txt:{h:"{ch} is due for vaccination ({vax}). Please take {ch} to the health facility this week, with the child health card.",g:"Please remember the clinic visit for your child, and take the child health card."},
-        call:["Greet her and say who you are.","Tell her which vaccines "+ch+" is due for: "+od.slice(0,5).join(", ")+".","Ask when she can go, and what could stop her. Remind her to take the child health card."]});}
+        call:["Greet her and say who you are.",tf("Tell her which vaccines {0} is due for: {1}.",ch,od.slice(0,5).join(", ")),"Ask when she can go, and what could stop her. Remind her to take the child health card."]});}
     const ns=nextSlot(kind,p);
-    if(ns&&diff(TODAY,ns.due)>=-7&&["chv","chw"].includes(role))O.push({k:"visit",label:"Arrange the next home visit",note:"Next visit "+(diff(TODAY,ns.due)>0?"overdue since ":"due ")+ns.due+".",
+    if(ns&&diff(TODAY,ns.due)>=-7&&["chv","chw"].includes(role))O.push({k:"visit",label:"Arrange the next home visit",note:tf(diff(TODAY,ns.due)>0?"Next visit overdue since {0}.":"Next visit due {0}.",ns.due),
       txt:{h:"I would like to visit you at home on [day] at [time]. Is that a good time? Please reply or call me.",g:"I would like to visit you at home on [day] at [time]. Is that a good time? Please reply or call me."},
       call:["Greet her and say who you are.","Agree on a day and time for the home visit.","Ask whether anything needs attention before then."]});
     const ng=gmMine("ng",h.chvId)[0];
-    if(ng&&gmMonth(ng.date)>=gmMonth(addD(TODAY,-35))&&!(ng.att||[]).includes(h.id)&&gmHH(h.chvId).some(x=>x.id===h.id))O.push({k:"gs",label:"Ask about missed group session",note:"Not at the group session on "+ng.date+".",
+    if(ng&&gmMonth(ng.date)>=gmMonth(addD(TODAY,-35))&&!(ng.att||[]).includes(h.id)&&gmHH(h.chvId).some(x=>x.id===h.id))O.push({k:"gs",label:"Ask about missed group session",note:tf("Not at the group session on {0}.",ng.date),
       v:{date:ng.date},txt:{h:"We missed you at the group session on {date}. The next one is on [day]. You are very welcome. Please call me if something makes it hard to come.",g:"We missed you at the group meeting on {date}. The next one is on [day]. You are very welcome."},
       call:["Greet her and say who you are.","Say she was missed at the group session, and ask whether all is well.","Tell her when the next one is, and ask what could make it easier to come."]});}
-  if(["chw","sup","fac"].includes(role))O.push({k:"come",label:"Ask her to come to the health facility",note:"For urgent news, such as a test result. Do not give the result by text.",
+  if(["chw","sup","fac"].includes(role))O.push({k:"come",label:"Ask her to come to the health facility",note:t("For urgent news, such as a test result. Do not give the result by text."),
     txt:{h:kid?"Please come to the health facility as soon as you can with {ch}, and ask for {me}. It is about your recent visit.":"Please come to the health facility as soon as you can, and ask for {me}. It is about your recent visit.",g:"Please come to the health facility as soon as you can, and ask for {me}."},
-    call:["Greet her and say who you are.","Ask her to come to the health facility as soon as she can"+(kid?" with "+ch:"")+", and say whom to ask for.","Give a test result by phone only if your facility allows it and you are sure you are speaking to her."]});
-  O.push({k:"other",label:"Other",note:"Write your own message, or call without a script.",txt:{h:"",g:""},call:[]});
+    call:["Greet her and say who you are.",t("Ask her to come to the health facility as soon as she can, and say whom to ask for."),"Give a test result by phone only if your facility allows it and you are sure you are speaking to her."]});
+  O.push({k:"other",label:"Other",note:t("Write your own message, or call without a script."),txt:{h:"",g:""},call:[]});
   return O;}
 /* the options for one of the CHW's own volunteers */
 function ctVolOpts(v){const O=[],hs=S.hh.filter(h=>h.chvId===v.id),ids=new Set(hs.map(h=>h.id)),R=S.r.filter(r=>ids.has(r.hhId)),cg=gmMine("cg",S.sess.id)[0],nm=r=>{const p=subj(r.kind,r.subj),h=by("hh",r.hhId);return (p?p.name:"?")+" ("+(h?h.head:"")+"'s household)";};
   const hi="Hello "+ctFirst(v.name)+", this is "+ctMe()+". ";
-  if(cg&&!(cg.att||[]).includes(v.id))O.push({k:"vcg",label:"Ask about missed Care Group meeting",note:"Not at the last meeting, on "+cg.date+".",
-    txt:hi+"We missed you at the Care Group meeting on "+cg.date+". Is everything well? The next meeting is on [day] at [time].",call:["Greet her and ask how she is.","Say she was missed at the meeting on "+cg.date+", and ask whether anything made it hard to come.","Tell her the date of the next meeting, and offer to go over what she missed."]});
+  if(cg&&!(cg.att||[]).includes(v.id))O.push({k:"vcg",label:"Ask about missed Care Group meeting",note:tf("Not at the last meeting, on {0}.",cg.date),
+    txt:hi+"We missed you at the Care Group meeting on "+cg.date+". Is everything well? The next meeting is on [day] at [time].",call:["Greet her and ask how she is.",tf("Say she was missed at the meeting on {0}, and ask whether anything made it hard to come.",cg.date),"Tell her the date of the next meeting, and offer to go over what she missed."]});
   const kept=R.filter(r=>(r.st==="arrived"||r.st==="done")&&diff(TODAY,r.arr||r.date)<=45);
-  if(kept.length)O.push({k:"vkept",label:"Notify her of referral kept",note:kept.length+" referral"+(kept.length===1?"":"s")+" from her households completed in the last 45 days.",pick:kept.map(r=>[r.id,nm(r)+", referred "+r.date]),
+  if(kept.length)O.push({k:"vkept",label:"Notify her of referral kept",note:tf("Referrals from her households completed in the last 45 days: {0}.",kept.length),pick:kept.map(r=>[r.id,nm(r)+", referred "+r.date]),
     txt:r=>hi+nm(r)+" reached the health facility"+(r.arr?" on "+r.arr:"")+". Thank you for your help. Please visit them this week to see how they are, and remind them of any medicine or return date.",call:["Thank her for her help with the referral.","Tell her the family reached the health facility.","Ask her to visit them this week and to check on medicine or a date to go back."]});
   const notyet=R.filter(r=>r.st==="open"&&diff(TODAY,r.date)>=2);
-  if(notyet.length)O.push({k:"vnot",label:"Notify her of referral not made",note:notyet.length+" open referral"+(notyet.length===1?"":"s")+" in her households, 2 days or more.",pick:notyet.map(r=>[r.id,nm(r)+", referred "+r.date]),
+  if(notyet.length)O.push({k:"vnot",label:"Notify her of referral not made",note:tf("Open referrals in her households, 2 days or more: {0}.",notyet.length),pick:notyet.map(r=>[r.id,nm(r)+", referred "+r.date]),
     txt:r=>hi+nm(r)+" has not yet reached the health facility (referred on "+r.date+"). Please visit them, find out what is stopping them, and call me.",call:["Tell her which family has not yet gone to the health facility, and when they were referred.","Ask her to visit them soon and find out what is stopping them: money, transport, permission, fear.","Ask her to call you after the visit."]});
   const due=[];for(const h of hs){for(const p of people([h]).W.concat(people([h]).C))if(active(p)){const T=tasks(p.dob?"c":"w",p);if(T.some(x=>x.pri<=2&&!/Referral/.test(x.txt)))due.push([h.id,h.head+": "+T.filter(x=>x.pri<=2)[0].txt]);}}
   const seen=new Set(),uniq=due.filter(x=>!seen.has(x[0])&&seen.add(x[0]));
-  if(uniq.length)O.push({k:"vvisit",label:"Ask her to visit a household",note:uniq.length+" of her households need attention.",pick:uniq.slice(0,20),
+  if(uniq.length)O.push({k:"vvisit",label:"Ask her to visit a household",note:tf("Households of hers that need attention: {0}.",uniq.length),pick:uniq.slice(0,20),
     txt:x=>hi+"Please visit "+x.split(":")[0]+"'s household soon. "+x.split(": ").slice(1).join(": ")+". Call me if you need help.",call:["Tell her which household needs a visit, and why.","Agree when she will go, and ask her to call you afterwards."]});
   O.push({k:"vmeet",label:"Remind her of the next Care Group meeting",note:"",txt:hi+"Reminder: our next Care Group meeting is on [day] at [time], at [place]. See you there.",call:["Remind her of the day, time and place of the next meeting."]});
-  O.push({k:"other",label:"Other",note:"Write your own message, or call without a script.",txt:"",call:[]});
+  O.push({k:"other",label:"Other",note:t("Write your own message, or call without a script."),txt:"",call:[]});
   return O;}
 const ctTel=n=>"tel:"+n,ctSms=(n,b)=>"sms:"+n+"?body="+encodeURIComponent(b);
 function vContact(){if(!CTOK())return "";const F=UI.f=UI.f||{},s=S.sess;F.sec=F.sec||"b";
@@ -122,7 +122,7 @@ function vContact(){if(!CTOK())return "";const F=UI.f=UI.f||{},s=S.sess;F.sec=F.
   if(MAPUI.note&&UI.view==="contact"){h+='<div class="note '+(MAPUI.note[1]||"")+'">'+esc(MAPUI.note[0])+"</div>";MAPUI.note=null;}
   h+=F.sec==="v"&&s.role==="chw"?ctVol(F):ctBen(F);
   const L=ctLog().slice(0,8);
-  if(L.length)h+='<div class="card"><h3>'+esc(t("My recent contacts"))+'</h3><p class="small muted">Kept on this tablet only.</p>'+L.map(e=>"<div class='small'>"+esc(e.d)+" · "+esc(e.who)+" · "+esc(e.what)+" · "+esc(e.how==="text"?"Text":"Call")+(e.res?" · "+esc(e.res):"")+"</div>").join("")+"</div>";
+  if(L.length)h+='<div class="card"><h3>'+esc(t("My recent contacts"))+'</h3><p class="small muted">'+esc(t("Kept on this tablet only."))+"</p>"+''+''+L.map(e=>"<div class='small'>"+esc(e.d)+" · "+esc(e.who)+" · "+esc(e.what)+" · "+esc(t(e.how==="text"?"Text":"Call"))+(e.res?" · "+esc(e.res):"")+"</div>").join("")+"</div>";
   return h;}
 /* choosing a person */
 function ctBen(F){let h="";
